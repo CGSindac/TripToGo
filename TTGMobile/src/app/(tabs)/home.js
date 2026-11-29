@@ -1,18 +1,19 @@
 // src/app/(tabs)/index.js  — Home
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Animated, ImageBackground, Image, Pressable, RefreshControl, ScrollView,
   StyleSheet, Text, TextInput, View, Keyboard,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import ProfileButton from '../../components/ProfileButton';
 import { useAccount } from '../../data/auth';
 import { placeDetailsHref, sampleRecommendedPlace } from '../../data/places';
+import { getCurrentTrip } from '../../data/trips';
 
 // ---------- CONFIG ----------
 const API_URL = 'http://10.0.2.2:8080'; // Android emulator -> your Mac
-const USE_SAMPLE_DATA = true; // set to false once your backend has GET /api/home
+const USE_SAMPLE_DATA = true; // set to false once your backend has GET /api/search
 
 const IMG = {
   logo: require('../../../assets/images/splash-logo.png'),
@@ -24,39 +25,12 @@ const IMG = {
   heartFilled: require('../../../assets/images/icon-heart-filled.png'),
   star: require('../../../assets/images/icon-star.png'),
   calendar: require('../../../assets/images/icon-calendar.png'),
-  chevron: require('../../../assets/images/icon-chevron.png'),
 };
 
 const C = {
   primary: '#593BFA', ink: '#17133D', muted: '#6B6788', border: '#DDD5F5',
   field: '#F8F6FF', soft: '#F1EDFF', error: '#D93B4A',
 };
-
-// ---------- DATA ----------
-// Expected API response (GET /api/home):
-// {
-//   recommended: { id, name, imageUrl, rating, estimatedCost, currency, description },
-//   currentTrip: { id, name, imageUrl, startDate, endDate, description } | null
-// }
-const SAMPLE = {
-  recommended: sampleRecommendedPlace,
-  currentTrip: {
-    id: 't1', name: 'Baguio Weekend', imageUrl: null,
-    startDate: '2026-12-12', endDate: '2026-12-16',
-    description: 'Pine trees, markets and cool air.',
-  },
-};
-
-async function fetchHome() {
-  if (USE_SAMPLE_DATA) {
-    await new Promise((r) => setTimeout(r, 1200));
-    return SAMPLE;
-  }
-  // TODO: add the auth token: headers: { Authorization: `Bearer ${token}` }
-  const res = await fetch(`${API_URL}/api/home`);
-  if (!res.ok) throw new Error(`Server error ${res.status}`);
-  return res.json();
-}
 
 const SEARCH_SAMPLE = [
   { id: 's1', name: 'Lipa Cathedral Plaza', type: 'Attraction', imageUrl: null, rating: 4.7, estimatedCost: 0, currency: 'PHP' },
@@ -96,17 +70,16 @@ const formatMoney = (amount, currency = 'PHP') => {
 };
 
 const formatRange = (start, end) => {
-  const f = (s) => {
-    const d = new Date(s);
-    return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  };
-  const a = f(start), b = f(end);
-  return a && b ? `${a} - ${b}` : a || b;
+  if (!start) return 'One day · Dates flexible';
+  const format = (value) => new Date(value).toLocaleDateString('en-US', {
+    month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+  });
+  return end && end !== start ? `${format(start)} – ${format(end)}` : format(start);
 };
 
 // ---------- SMALL COMPONENTS ----------
 function Skeleton({ style }) {
-  const o = useRef(new Animated.Value(0.45)).current;
+  const [o] = useState(() => new Animated.Value(0.45));
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
@@ -122,10 +95,9 @@ function Skeleton({ style }) {
 
 // Shows the API image, or a fallback picture if missing / failed
 function RemoteImage({ uri, fallback, style }) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [uri]);
-  const source = uri && !failed ? { uri } : fallback;
-  return <Image source={source} style={style} resizeMode="cover" onError={() => setFailed(true)} />;
+  const [failedUri, setFailedUri] = useState(null);
+  const source = uri && failedUri !== uri ? { uri } : fallback;
+  return <Image source={source} style={style} resizeMode="cover" onError={() => setFailedUri(uri)} />;
 }
 
 function PlaceCard({ place, saved, onToggleSave, onPress }) {
@@ -156,33 +128,32 @@ function PlaceCard({ place, saved, onToggleSave, onPress }) {
   );
 }
 
-function PlaceSkeleton() {
+function TripCard({ trip, onSelectPlace }) {
+  const [expanded, setExpanded] = useState(false);
+  const partial = trip.stops.some((stop) => stop.estimatedCostPhp == null);
   return (
     <View style={s.card}>
-      <Skeleton style={[s.placeImg, { borderRadius: 0 }]} />
-      <View style={s.cardBody}>
-        <Skeleton style={{ height: 18, width: '60%' }} />
-        <Skeleton style={{ height: 14, width: '40%', marginTop: 10 }} />
-        <Skeleton style={{ height: 14, width: '85%', marginTop: 10 }} />
-      </View>
-    </View>
-  );
-}
-
-function TripCard({ trip, onPress }) {
-  return (
-    <Pressable style={[s.card, s.tripCard]} onPress={onPress}>
-      <RemoteImage uri={trip.imageUrl} fallback={IMG.tripFallback} style={s.tripImg} />
-      <View style={{ flex: 1, marginLeft: 14 }}>
-        <Text style={s.cardTitle} numberOfLines={1}>{trip.name}</Text>
-        <View style={[s.row, { marginTop: 6 }]}>
-          <Image source={IMG.calendar} style={s.icon16} />
-          <Text style={s.tripDates}>{formatRange(trip.startDate, trip.endDate)}</Text>
+      <Pressable style={s.tripCard} accessibilityRole="button" accessibilityState={{ expanded }}
+        onPress={() => setExpanded(!expanded)}>
+        <Image source={IMG.tripFallback} style={s.tripImg} />
+        <View style={{ flex: 1, marginLeft: 14 }}>
+          <Text style={s.cardTitle}>{trip.name}</Text>
+          <View style={[s.row, { marginTop: 6 }]}>
+            <Image source={IMG.calendar} style={s.icon16} />
+            <Text style={s.tripDates}>{formatRange(trip.startDate, trip.endDate)}</Text>
+          </View>
+          <Text style={s.desc}>{trip.stops.length} stops · ₱{trip.estimatedCostPhp.toLocaleString('en-PH')} {partial ? 'known cost' : 'estimated per person'}</Text>
+          <Text style={s.retry}>{expanded ? 'Hide itinerary' : 'View itinerary'}</Text>
         </View>
-        {!!trip.description && <Text style={s.desc} numberOfLines={1}>{trip.description}</Text>}
-      </View>
-      <Image source={IMG.chevron} style={s.icon20} />
-    </Pressable>
+      </Pressable>
+      {expanded && <View style={s.tripStops}>
+        {trip.stops.map((stop) => (
+          <Pressable key={stop.locationId} accessibilityRole="link" onPress={() => onSelectPlace(stop.locationId)}>
+            <Text style={s.retry}>Day {stop.visitDay} · {stop.name}</Text>
+          </Pressable>
+        ))}
+      </View>}
+    </View>
   );
 }
 
@@ -236,53 +207,48 @@ function EmptyCard({ title, text }) {
 export default function Home() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [saved, setSaved] = useState(false);
+  const account = useAccount();
+  const userId = account?.userID;
+  const [tripState, setTripState] = useState(null);
+  const [tripAttempt, setTripAttempt] = useState(0);
 
-  const load = useCallback(async (isRefresh = false) => {
-    isRefresh ? setRefreshing(true) : setLoading(true);
-    setError('');
-    try {
-      setData(await fetchHome());
-    } catch (e) {
-      setError('We could not load your trips. Please try again.');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+  useFocusEffect(useCallback(() => {
+    if (userId == null) return;
+    const controller = new AbortController();
+    getCurrentTrip(controller.signal).then((trip) => {
+      if (!controller.signal.aborted) setTripState({ userId, tripAttempt, trip });
+    }).catch((failure) => {
+      if (!controller.signal.aborted) setTripState({ userId, tripAttempt, error: failure.message });
+    });
+    return () => controller.abort();
+  }, [tripAttempt, userId]));
 
-  useEffect(() => { load(); }, [load]);
+  const currentTrip = userId != null && tripState?.userId === userId && tripState.tripAttempt === tripAttempt
+    ? tripState : null;
+  const refreshTrip = () => setTripAttempt((value) => value + 1);
 
-  const username = useAccount()?.username ?? 'traveler';
+  const username = account?.username ?? 'traveler';
 
   const trimmed = query.trim();
-  const [searchResults, setSearchResults] = useState([]);
-  const [searchStatus, setSearchStatus] = useState('idle'); // 'idle' | 'loading' | 'ready' | 'error'
+  const [search, setSearch] = useState(null);
+  const searchStatus = search?.query === trimmed ? search.status : 'loading';
+  const searchResults = search?.results ?? [];
 
   useEffect(() => {
-    if (!trimmed) { setSearchStatus('idle'); setSearchResults([]); return; }
+    if (!trimmed) return;
     let active = true;
-    setSearchStatus('loading');
     const t = setTimeout(async () => {
       try {
         const data = await fetchSearch(trimmed);
-        if (active) { setSearchResults(data.results || []); setSearchStatus('ready'); }
-      } catch (e) {
-        if (active) setSearchStatus('error');
+        if (active) setSearch({ query: trimmed, status: 'ready', results: data.results ?? [] });
+      } catch {
+        if (active) setSearch({ query: trimmed, status: 'error' });
       }
     }, 400); // wait until the user stops typing
     return () => { active = false; clearTimeout(t); };
   }, [trimmed]);
-
-  const toggleSave = () => {
-    setSaved((v) => !v);
-    // TODO: POST/DELETE `${API_URL}/api/places/${data.recommended.id}/save`
-  };
 
   return (
     <ScrollView
@@ -290,7 +256,8 @@ export default function Home() {
       contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 120 + insets.bottom }}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={C.primary} colors={[C.primary]} />}
+      refreshControl={<RefreshControl refreshing={userId != null && tripAttempt > 0 && !currentTrip} onRefresh={refreshTrip}
+        tintColor={C.primary} colors={[C.primary]} />}
     >
       {/* Header */}
       <View style={[s.rowBetween, { paddingHorizontal: 24 }]}>
@@ -329,13 +296,6 @@ export default function Home() {
           <Image source={IMG.searchWhite} style={s.icon20} />
         </Pressable>
       </View>
-
-      {!!error && (
-        <View style={s.errorBox}>
-          <Text style={s.errorText}>{error}</Text>
-          <Pressable onPress={() => load()}><Text style={s.retry}>Try again</Text></Pressable>
-        </View>
-      )}
 
 {trimmed ? (
   <>
@@ -380,42 +340,27 @@ export default function Home() {
     {/* Recommended */}
     <Text style={s.sectionTitle}>Recommended place</Text>
     <View style={s.sectionBody}>
-      {loading ? (
-        <PlaceSkeleton />
-      ) : data?.recommended ? (
-        <PlaceCard
-          place={data.recommended}
-          saved={saved}
-          onToggleSave={toggleSave}
-          onPress={() =>
-            router.navigate(
-              placeDetailsHref(
-                data.recommended.locationId ?? data.recommended.id,
-                'home'
-              )
-            )
-          }
-        />
-      ) : (
-        <EmptyCard
-          title="No recommendations yet"
-          text="Tell us your travel style and we will suggest places."
-        />
-      )}
+      <PlaceCard place={sampleRecommendedPlace} saved={saved} onToggleSave={() => setSaved((value) => !value)}
+        onPress={() => router.navigate(placeDetailsHref(sampleRecommendedPlace.locationId ?? sampleRecommendedPlace.id, 'home'))} />
     </View>
 
     {/* Current trip */}
     <Text style={s.sectionTitle}>Current trip</Text>
     <View style={s.sectionBody}>
-      {loading ? (
+      {userId != null && !currentTrip ? (
         <TripSkeleton />
-      ) : data?.currentTrip ? (
-        <TripCard trip={data.currentTrip} onPress={() => {}} />
+      ) : currentTrip?.error ? (
+        <View style={s.errorBox}>
+          <Text style={s.errorText}>{currentTrip.error}</Text>
+          <Pressable accessibilityRole="button" onPress={refreshTrip}><Text style={s.retry}>Retry</Text></Pressable>
+        </View>
+      ) : currentTrip?.trip ? (
+        <TripCard key={currentTrip.trip.tripId} trip={currentTrip.trip}
+          onSelectPlace={(id) => router.navigate(placeDetailsHref(id, 'home'))} />
       ) : (
-        <EmptyCard
-          title="No trip planned"
-          text="Your upcoming trip will show up here."
-        />
+        <Pressable accessibilityRole="link" onPress={() => router.navigate('/(tabs)/explore')}>
+          <EmptyCard title="No trip planned" text="Create a trip in Explore" />
+        </Pressable>
       )}
     </View>
   </>
@@ -458,6 +403,7 @@ const s = StyleSheet.create({
   tripCard: { flexDirection: 'row', alignItems: 'center', padding: 12 },
   tripImg: { width: 88, height: 88, borderRadius: 18, overflow: 'hidden' },
   tripDates: { marginLeft: 6, fontSize: 13, fontWeight: '600', color: C.primary },
+  tripStops: { paddingHorizontal: 16, paddingBottom: 14, gap: 12 },
   emptyCard: { padding: 20 },
   emptyTitle: { fontSize: 15, fontWeight: '800', color: C.ink },
   errorBox: { marginHorizontal: 24, marginTop: 16, padding: 14, borderRadius: 16, backgroundColor: '#FDECEE', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

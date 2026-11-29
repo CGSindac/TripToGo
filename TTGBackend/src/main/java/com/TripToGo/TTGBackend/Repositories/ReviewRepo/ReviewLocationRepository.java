@@ -18,6 +18,13 @@ public interface ReviewLocationRepository extends JpaRepository<Location, Intege
     Page<Location> findByLocNameContainingIgnoreCase(String name, Pageable page);
 
     @Query("""
+            select distinct l from Location l left join fetch l.tags
+            where lower(l.city) in ('lipa', 'lipa city', 'city of lipa')
+                and lower(l.province) = 'batangas' and lower(l.country) = 'philippines'
+            """)
+    List<Location> findTripCandidates();
+
+    @Query("""
             select l from Location l
             where (:mapped = false or (l.latitude is not null and l.longitude is not null))
               and (:filterTags = false or exists (select t.code from Location tagged join tagged.tags t

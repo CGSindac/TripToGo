@@ -35,6 +35,7 @@ export function signedInDestination(returnTo?: string, placeId?: string) {
     return placeDetailsHref(placeId, 'reviews');
   }
   if (returnTo === 'profile') return '/profile' as const;
+  if (returnTo === 'explore') return '/(tabs)/explore' as const;
   return returnTo === 'reviews' ? '/(tabs)/reviews' as const : '/(tabs)/home' as const;
 }
 

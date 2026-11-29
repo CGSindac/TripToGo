@@ -92,3 +92,34 @@ INSERT INTO tags (tag_code, tag_name) VALUES
     ('ATRC', 'Attractions'), ('REST', 'Restaurants'), ('CAFE', 'Cafés'),
     ('SHOP', 'Shops'), ('LOCL', 'Local spots')
 ON CONFLICT (tag_code) DO NOTHING;
+
+CREATE UNIQUE INDEX IF NOT EXISTS tags_unique_name ON tags (lower(tag_name));
+CREATE SEQUENCE IF NOT EXISTS custom_tag_codes MAXVALUE 9999;
+
+CREATE TABLE IF NOT EXISTS trips (
+    trip_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    name VARCHAR(80) NOT NULL,
+    start_date DATE,
+    end_date DATE,
+    budget_php NUMERIC(10, 2),
+    estimated_cost_php NUMERIC(12, 2) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS trips_user_latest ON trips (user_id, trip_id DESC);
+
+CREATE TABLE IF NOT EXISTS trip_tags (
+    trip_id INT NOT NULL REFERENCES trips(trip_id) ON DELETE CASCADE,
+    tag_code CHAR(4) NOT NULL REFERENCES tags(tag_code),
+    PRIMARY KEY (trip_id, tag_code)
+);
+
+CREATE TABLE IF NOT EXISTS trip_stops (
+    trip_id INT NOT NULL REFERENCES trips(trip_id) ON DELETE CASCADE,
+    stop_index INT NOT NULL,
+    location_id INT NOT NULL,
+    name TEXT NOT NULL,
+    visit_day INT NOT NULL,
+    estimated_cost_php NUMERIC(10, 2),
+    PRIMARY KEY (trip_id, stop_index)
+);
