@@ -15,7 +15,7 @@ import {
   View,
 } from 'react-native';
 
-import { login, signedInDestination } from '../data/auth';
+import { login, signedInWelcome } from '../data/auth';
 
 const COLORS = {
   background: '#FFFFFF',
@@ -64,7 +64,7 @@ export default function Login() {
     setLoading(true);
     try {
       await login(identifier.trim(), password);
-      router.replace(signedInDestination(returnTo, placeId));
+      router.replace(signedInWelcome(returnTo, placeId));
     } catch (e) {
       setErrors({ form: e?.message || 'Something went wrong. Please try again.' });
     } finally {

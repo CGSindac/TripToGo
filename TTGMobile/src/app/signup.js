@@ -16,7 +16,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 
-import { register, signedInDestination } from '../data/auth';
+import { register, signedInWelcome } from '../data/auth';
 
 const COLORS = {
   background: '#FFFFFF',
@@ -51,10 +51,7 @@ const IMG = {
   road: require('../../assets/images/icon-road.png'),
   moon: require('../../assets/images/icon-moon.png'),
   checkPurple: require('../../assets/images/badge-check-purple.png'),
-  checkGreen: require('../../assets/images/badge-check-green.png'),
   checkWhite: require('../../assets/images/check-white.png'),
-  logo: require('../../assets/images/splash-logo.png'),
-  logoShadow: require('../../assets/images/logo-shadow.png'),
 };
 
 const INTERESTS = [
@@ -152,7 +149,7 @@ export default function Signup() {
   const router = useRouter();
   const { returnTo, placeId } = useLocalSearchParams();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
 
   const [step, setStep] = useState('details');
   const [loading, setLoading] = useState(false);
@@ -229,13 +226,12 @@ export default function Signup() {
 
   const finishInterests = () => {
     // TODO: save `picked` to the user's profile on backend.
-    setStep('done');
+    router.replace(signedInWelcome(returnTo, placeId));
   };
 
   // ----- Layout helpers -----
   const contentWidth = Math.min(width, 480);
   const cardWidth = (contentWidth - 48 - 12) / 2;
-  const isShort = height < 700;
 
   const contentStyle = [
     styles.content,
@@ -466,58 +462,12 @@ export default function Signup() {
     </ScrollView>
   );
 
-  // =========================================================================
-  // DONE: You are all set
-  // =========================================================================
-  const renderDone = () => {
-    const stage = isShort ? 320 : 420;
-    return (
-      <ScrollView
-        contentContainerStyle={[...contentStyle, { alignItems: 'center' }]}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={{ width: '100%', height: stage, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={styles.logoBox}>
-            <Image source={IMG.logoShadow} style={styles.logoShadow} resizeMode="contain" />
-            <Image
-              source={IMG.logo}
-              style={styles.logoImage}
-              resizeMode="contain"
-              accessibilityLabel="TripToGo logo"
-            />
-            <Image
-              source={IMG.checkGreen}
-              style={styles.logoCheck}
-              accessibilityLabel="Success"
-            />
-          </View>
-        </View>
-
-        <Text style={[styles.heading, styles.center, { fontSize: 38, lineHeight: 42 }]} accessibilityRole="header">
-          You are all set!
-        </Text>
-        <Text style={[styles.subtitle, styles.center, { maxWidth: 300 }]}>
-          Your account is ready. Let us plan your first trip.
-        </Text>
-
-        <View style={styles.spacer} />
-
-        <PrimaryButton
-          label="Start exploring"
-          onPress={() => router.replace(signedInDestination(returnTo, placeId))}
-          style={{ width: '100%' }}
-        />
-      </ScrollView>
-    );
-  };
-
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
       <View style={styles.flex}>
         {step === 'details' && renderDetails()}
         {step === 'interests' && renderInterests()}
-        {step === 'done' && renderDone()}
       </View>
     </KeyboardAvoidingView>
   );
@@ -658,12 +608,6 @@ const styles = StyleSheet.create({
   cardLabel: { flex: 1, fontSize: 16, fontWeight: '800', color: COLORS.ink },
   cardCheck: { position: 'absolute', top: 8, right: 8, width: 22, height: 22 },
   skip: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-
-  // Done
-  logoBox: { width: 250, height: 180 },
-  logoImage: { width: 250, height: 180 },
-  logoShadow: { position: 'absolute', left: 15, top: 173, width: 220, height: 40 },
-  logoCheck: { position: 'absolute', right: -7, top: -20, width: 64, height: 64 },
 
   // Buttons and footer
   primaryButton: {

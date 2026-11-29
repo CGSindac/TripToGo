@@ -6,11 +6,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
+import ProfileButton from '../../components/ProfileButton';
 import { getPlaces, placeDetailsHref, sampleBrowsePlaces } from '../../data/places';
 
 const IMG = {
   logo: require('../../../assets/images/logo-mark.png'),
-  avatar: require('../../../assets/images/avatar-default.png'),
   search: require('../../../assets/images/icon-search.png'),
   pin: require('../../../assets/images/icon-pin.png'),
   filter: require('../../../assets/images/icon-filter-purple.png'),
@@ -246,9 +246,7 @@ export default function Browse() {
             <Image source={IMG.logo} style={s.logo} resizeMode="contain" />
             <Text style={s.brand}>Trip<Text style={{ color: '#A83DEB' }}>To</Text>Go</Text>
           </View>
-          <Pressable onPress={() => router.push('/profile')}>
-            <Image source={IMG.avatar} style={s.avatar} />
-          </Pressable>
+          <ProfileButton />
         </View>
 
         {/* Search */}
@@ -356,7 +354,6 @@ const s = StyleSheet.create({
   icon20: { width: 20, height: 20 },
   logo: { width: 40, height: 29, marginRight: 8 },
   brand: { fontSize: 26, fontWeight: '800', color: C.ink, letterSpacing: -0.5 },
-  avatar: { width: 44, height: 44, borderRadius: 22 },
   searchWrap: {
     flexDirection: 'row', alignItems: 'center', height: 52, marginHorizontal: 24, marginTop: 16,
     backgroundColor: C.field, borderRadius: 26, paddingHorizontal: 18, borderWidth: 1.5, borderColor: C.border,

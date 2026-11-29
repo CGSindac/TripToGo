@@ -6,6 +6,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import ProfileButton from '../../components/ProfileButton';
+import { useAccount } from '../../data/auth';
 import { placeDetailsHref, sampleRecommendedPlace } from '../../data/places';
 
 // ---------- CONFIG ----------
@@ -17,7 +19,6 @@ const IMG = {
   hero: require('../../../assets/images/hero-banner.png'),
   placeFallback: require('../../../assets/images/place-fallback.png'),
   tripFallback: require('../../../assets/images/trip-fallback.png'),
-  avatar: require('../../../assets/images/avatar-default.png'),
   searchWhite: require('../../../assets/images/icon-search-white.png'),
   heart: require('../../../assets/images/icon-heart.png'),
   heartFilled: require('../../../assets/images/icon-heart-filled.png'),
@@ -34,12 +35,10 @@ const C = {
 // ---------- DATA ----------
 // Expected API response (GET /api/home):
 // {
-//   user: { name, avatarUrl },
 //   recommended: { id, name, imageUrl, rating, estimatedCost, currency, description },
 //   currentTrip: { id, name, imageUrl, startDate, endDate, description } | null
 // }
 const SAMPLE = {
-  user: { name: 'Kristine', avatarUrl: null },
   recommended: sampleRecommendedPlace,
   currentTrip: {
     id: 't1', name: 'Baguio Weekend', imageUrl: null,
@@ -259,7 +258,7 @@ export default function Home() {
 
   useEffect(() => { load(); }, [load]);
 
-  const firstName = (data?.user?.name || '').split(' ')[0] || 'traveler';
+  const username = useAccount()?.username ?? 'traveler';
 
   const trimmed = query.trim();
   const [searchResults, setSearchResults] = useState([]);
@@ -299,15 +298,13 @@ export default function Home() {
           <Image source={IMG.logo} style={s.logo} resizeMode="contain" />
           <Text style={s.brand}>Trip<Text style={{ color: '#A83DEB' }}>To</Text>Go</Text>
         </View>
-        <Pressable onPress={() => router.push('/profile')}>
-          <RemoteImage uri={data?.user?.avatarUrl} fallback={IMG.avatar} style={s.avatar} />
-        </Pressable>
+        <ProfileButton />
       </View>
 
       {/* Greeting banner */}
       <View style={{ paddingHorizontal: 24, marginTop: 16 }}>
         <ImageBackground source={IMG.hero} style={s.hero} imageStyle={{ borderRadius: 28 }}>
-          <Text style={s.heroTitle}>{greeting()}, {firstName}</Text>
+          <Text style={s.heroTitle}>{greeting()}, {username}</Text>
           <Text style={s.heroSub}>Where do you want to go today?</Text>
         </ImageBackground>
       </View>
@@ -434,7 +431,6 @@ const s = StyleSheet.create({
   icon16: { width: 16, height: 16 },
   icon20: { width: 20, height: 20 },
   brand: { fontSize: 26, fontWeight: '800', color: C.ink, letterSpacing: -0.5 },
-  avatar: { width: 44, height: 44, borderRadius: 22 },
   hero: { height: 184, borderRadius: 28, padding: 22, justifyContent: 'flex-start' },
   heroTitle: { color: '#FFF', fontSize: 24, fontWeight: '800', marginTop: 6, maxWidth: '75%' },
   heroSub: { color: 'rgba(255,255,255,0.9)', fontSize: 15, marginTop: 6, maxWidth: '65%' },

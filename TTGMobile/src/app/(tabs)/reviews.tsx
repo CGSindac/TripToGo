@@ -7,14 +7,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import ReviewDialog, { ReviewButton, ReviewCard } from '../../components/ReviewDialog';
 import type { ReviewDialogState } from '../../components/ReviewDialog';
+import ProfileButton from '../../components/ProfileButton';
 import { ApiError } from '../../data/api';
-import { isSignedIn } from '../../data/auth';
+import { isSignedIn, useAccount } from '../../data/auth';
 import { placeDetailsHref } from '../../data/places';
 import { getMyReviews, searchReviewPlaces } from '../../data/reviews';
 import type { Review, ReviewPlace } from '../../data/reviews';
 
 const logo = require('../../../assets/images/logo-mark.png');
-const avatar = require('../../../assets/images/avatar-default.png');
 const searchIcon = require('../../../assets/images/icon-search.png');
 
 const C = {
@@ -23,6 +23,11 @@ const C = {
 };
 
 export default function Reviews() {
+  const account = useAccount();
+  return <ReviewsScreen key={account?.userID ?? 'guest'} />;
+}
+
+function ReviewsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -130,7 +135,7 @@ export default function Reviews() {
               <Image source={logo} style={styles.logo} resizeMode="contain" />
               <Text style={styles.brandName}>Trip<Text style={styles.accent}>To</Text>Go</Text>
             </View>
-            <Image source={avatar} style={styles.avatar} />
+            <ProfileButton />
           </View>
 
           <Text accessibilityRole="header" style={styles.title}>My Reviews</Text>
@@ -251,7 +256,6 @@ const styles = StyleSheet.create({
   brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   logo: { width: 40, height: 29 },
-  avatar: { width: 44, height: 44, borderRadius: 22 },
   brandName: { color: C.ink, fontSize: 26, fontWeight: '900', letterSpacing: -0.5 },
   accent: { color: '#A83DEB' },
   title: { color: C.ink, fontSize: 32, fontWeight: '900' },

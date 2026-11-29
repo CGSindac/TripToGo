@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { useColorScheme } from 'react-native';
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { useAccount } from '../data/auth';
 
 export const unstable_settings = {
   initialRouteName: 'splash',
@@ -8,6 +9,7 @@ export const unstable_settings = {
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+  const account = useAccount();
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
@@ -15,6 +17,10 @@ export default function RootLayout() {
         <Stack.Screen name="splash" />
         <Stack.Screen name="welcome" />
         <Stack.Screen name="(tabs)" />
+        <Stack.Protected guard={Boolean(account)}>
+          <Stack.Screen name="signed-in-welcome" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="profile" />
+        </Stack.Protected>
       </Stack>
     </ThemeProvider>
   );

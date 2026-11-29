@@ -4,7 +4,8 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import ReviewDialog from '../../../components/ReviewDialog';
-import { isSignedIn } from '../../../data/auth';
+import ProfileButton from '../../../components/ProfileButton';
+import { isSignedIn, useAccount } from '../../../data/auth';
 import { getPlaceDetails, getPlaceReviews, isSamplePlace } from '../../../data/places';
 import type { PlaceDetails } from '../../../data/places';
 import type { Review } from '../../../data/reviews';
@@ -12,7 +13,6 @@ import type { Review } from '../../../data/reviews';
 const colors = { ink: '#17133D', muted: '#6B6788', primary: '#593BFA', border: '#DDD5F5', soft: '#F8F6FF' };
 const images = {
   logo: require('../../../../assets/images/logo-mark.png'),
-  avatar: require('../../../../assets/images/avatar-default.png'),
   placeholder: require('../../../../assets/images/place-fallback.png'),
   Attractions: require('../../../../assets/images/fallback-attractions.png'),
   Restaurants: require('../../../../assets/images/fallback-restaurants.png'),
@@ -183,6 +183,7 @@ function PlaceContent({ place, focused, reviewVersion, onReviewSubmitted }: {
 
 function PlaceDetailsScreen({ id, from }: { id: string; from?: string }) {
   const router = useRouter();
+  const account = useAccount();
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
   const back = destinations.find((item) => item.tab === from) ?? explore;
@@ -210,7 +211,7 @@ function PlaceDetailsScreen({ id, from }: { id: string; from?: string }) {
             <Image source={images.logo} style={styles.logo} resizeMode="contain" />
             <Text style={styles.brandName}>Trip<Text style={styles.brandAccent}>To</Text>Go</Text>
           </View>
-          <Image source={images.avatar} style={styles.avatar} />
+          <ProfileButton />
         </View>
         <Pressable accessibilityRole="button" style={styles.linkButton} onPress={() => {
           if (router.canGoBack()) router.back();
@@ -234,7 +235,7 @@ function PlaceDetailsScreen({ id, from }: { id: string; from?: string }) {
         ) : place === null ? (
           <Text style={[styles.body, styles.message]}>Place not found.</Text>
         ) : (
-          <PlaceContent place={place} focused={focused} reviewVersion={attempt}
+          <PlaceContent key={account?.userID ?? 'guest'} place={place} focused={focused} reviewVersion={attempt}
             onReviewSubmitted={() => setAttempt((value) => value + 1)} />
         )}
       </View>
@@ -255,7 +256,6 @@ const styles = StyleSheet.create({
   brandName: { color: colors.ink, fontSize: 26, fontWeight: '900', letterSpacing: -0.5 },
   brandAccent: { color: '#A83DEB' },
   logo: { width: 40, height: 29 },
-  avatar: { width: 44, height: 44, borderRadius: 22 },
   linkButton: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   link: { color: colors.primary, fontSize: 14, fontWeight: '700' },
   title: { color: colors.ink, fontSize: 32, fontWeight: '900', marginBottom: 16 },

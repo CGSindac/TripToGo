@@ -29,9 +29,9 @@ const IMG = {
   shadow: require('../../assets/images/shape-shadow.png'), 
 };
 
-const logoAsset = Image.resolveAssetSource(IMG.logo);
+const logoAsset = Image.resolveAssetSource?.(IMG.logo);
 const LOGO_RATIO =
-  logoAsset?.width && logoAsset?.height ? logoAsset.width / logoAsset.height : 1.5;
+  logoAsset?.width && logoAsset?.height ? logoAsset.width / logoAsset.height : 1024 / 740;
 
 /* ------------------------------------------------------------------ */
 /* THEME                                                               */

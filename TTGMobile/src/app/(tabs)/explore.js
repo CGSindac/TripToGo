@@ -4,6 +4,7 @@ import {
   Alert, Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import ProfileButton from '../../components/ProfileButton';
 
 // ---------- CONFIG ----------
 const API_URL = 'http://10.0.2.2:8080'; // Android emulator
@@ -11,7 +12,6 @@ const USE_SAMPLE_DATA = true; // set to false once backend has POST /api/recomme
 
 const IMG = {
   logo: require('../../../assets/images/logo-mark.png'),
-  avatar: require('../../../assets/images/avatar-default.png'),
   pin: require('../../../assets/images/icon-pin.png'),
   locate: require('../../../assets/images/icon-locate.png'),
   edit: require('../../../assets/images/icon-edit.png'),
@@ -240,7 +240,7 @@ export default function Explore() {
             <Image source={IMG.logo} style={s.logo} resizeMode="contain" />
             <Text style={s.brand}>Trip<Text style={{ color: '#A83DEB' }}>To</Text>Go</Text>
           </View>
-          <Image source={IMG.avatar} style={s.avatar} />
+          <ProfileButton />
         </View>
 
         <Text style={s.title} accessibilityRole="header">Trip Preferences</Text>
@@ -398,7 +398,6 @@ const s = StyleSheet.create({
   icon22: { width: 22, height: 22 },
   logo: { width: 40, height: 29, marginRight: 8 },
   brand: { fontSize: 26, fontWeight: '800', color: C.ink, letterSpacing: -0.5 },
-  avatar: { width: 44, height: 44, borderRadius: 22 },
   title: { marginTop: 18, fontSize: 32, fontWeight: '800', color: C.ink, letterSpacing: -0.5 },
   subtitle: { marginTop: 6, fontSize: 15, lineHeight: 22, color: C.muted },
   label: { marginTop: 24, marginBottom: 10, fontSize: 18, fontWeight: '800', color: C.ink },
