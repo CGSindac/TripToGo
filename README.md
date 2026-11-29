@@ -36,15 +36,16 @@ The application will aim to complete the following objectives:
 3. Ratings & reviews: read other people's reviews and add your own.
 4. Recommendations: get place suggestions that fit your interests and budget.
 5. Admin tools: admins can manage users, reviews, and place information.
+6. Lipa City map: find places by name, barangay, or category, and optionally show your current position.
 ## **Limitations**
 
 TripToGo covers Lipa City, Batangas only, and these are not included:
 
-- ❌ GPS detection and real-time navigation
+- ❌ Real-time navigation
 - ❌ AI-based recommendations
 - ❌ Online payments
 - ❌ Bookings and reservations
-- ❌ Live traffic and interactive maps
+- ❌ Live traffic
 - ❌ Places outside Lipa City
 - ❌ Automated review moderation
 
@@ -90,9 +91,9 @@ postgres --version
 git clone https://github.com/<your-username>/TripToGo.git
 cd TripToGo
 
-# 2. Create the database
-mysql -u root -p -e "CREATE DATABASE triptogo;"
 ```
+
+Set up PostgreSQL and apply the schema using the [backend setup guide](TTGBackend/database-setup.md). Then start the app using the [Expo setup guide](TTGMobile/README.md).
 ## **Usage**
 
 ### _For USERS:_

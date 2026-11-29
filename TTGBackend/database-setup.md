@@ -15,6 +15,32 @@ The catalog uses `GET /locations`, `GET /locations/{id}`, and the existing revie
 
 The Lipa City boundary comes from the 2020 Philippine municipal dataset by NAMRIA, the Philippine Statistics Authority and OCHA Philippines, distributed through [geoBoundaries](https://www.geoboundaries.org/api/current/gbOpen/PHL/ADM3/) under [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/). TripToGo extracts the Lipa feature and uses it to validate user-selected coordinates.
 
+## Trips and tags
+
+Run `schemas/init.sql` again on an existing database to add the trip tables and tag creation support. The schema preserves existing accounts and places. Restart Spring Boot after updating the backend.
+
+| Method and path | Behavior |
+| --- | --- |
+| `GET /locations/tags` | Lists the shared tags available in Explore. |
+| `POST /tags` | Takes `{"name":"Heritage"}` and returns its tag code. Names are case-insensitive when checking for duplicates. |
+| `POST /trips` | Plans and saves a trip for the signed-in user. Returns the saved trip with HTTP 201. |
+| `GET /trips/current` | Returns the user's newest saved trip, or HTTP 204 if they have none. |
+| `GET /trips?page=0` | Lists the user's saved trips, newest first, with 20 trips per page. |
+
+Send the existing bearer token for `POST /tags` and all trip endpoints. The backend takes the trip owner from that token.
+
+```json
+{
+  "name": "Lipa weekend",
+  "startDate": "2027-01-09",
+  "endDate": "2027-01-10",
+  "budgetPhp": 500,
+  "tagCodes": ["ATRC", "CAFE"]
+}
+```
+
+A trip uses places in the Lipa catalog that match at least one selected tag. A match can come from a place's assigned tags or its name, barangay, or description. The planner favors places matching more tags and uses cheaper stops first among those with the same number of matches. A budget caps the sum of known per-person stop costs in pesos and excludes stops with unknown costs. Dates allow up to three stops per day for up to 14 days. With no dates, the planner makes a flexible one-day plan. Scheduling groups stops by day using the selected date range. It uses estimated venue costs and excludes transportation and opening-hour checks. Newly created tags are shared. Creating a tag leaves place assignment to the existing admin catalog endpoints.
+
 **Foreword**
 
 When reading this, the developer is assume to have a Java JDK and SDK per project specifications. This sections only aims to assist developers in integrating the database in their local environemnts.
