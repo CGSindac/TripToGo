@@ -29,6 +29,10 @@ CREATE TABLE IF NOT EXISTS location_tags(
 		FOREIGN KEY(tag_code) REFERENCES tags(tag_code)
 );
 
+ALTER TABLE locations ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
+ALTER TABLE locations ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
+ALTER TABLE locations ADD COLUMN IF NOT EXISTS estimated_cost_php NUMERIC(10, 2);
+
 CREATE TABLE IF NOT EXISTS users(
 	user_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 	username VARCHAR (50) UNIQUE NOT NULL,
@@ -78,3 +82,13 @@ CREATE TABLE IF NOT EXISTS review_tags(
 	tag_code CHAR(4) NOT NULL REFERENCES tags(tag_code),
 	PRIMARY KEY(review_id, tag_code)
 );
+
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS proposed_latitude DOUBLE PRECISION;
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS proposed_longitude DOUBLE PRECISION;
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS proposed_description TEXT;
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS proposed_estimated_cost_php NUMERIC(10, 2);
+
+INSERT INTO tags (tag_code, tag_name) VALUES
+    ('ATRC', 'Attractions'), ('REST', 'Restaurants'), ('CAFE', 'Cafés'),
+    ('SHOP', 'Shops'), ('LOCL', 'Local spots')
+ON CONFLICT (tag_code) DO NOTHING;

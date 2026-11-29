@@ -17,9 +17,13 @@ export default function RootLayout() {
         <Stack.Screen name="splash" />
         <Stack.Screen name="welcome" />
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="map" />
         <Stack.Protected guard={Boolean(account)}>
           <Stack.Screen name="signed-in-welcome" options={{ gestureEnabled: false }} />
           <Stack.Screen name="profile" />
+        </Stack.Protected>
+        <Stack.Protected guard={Boolean(account?.admin)}>
+          <Stack.Screen name="moderation" />
         </Stack.Protected>
       </Stack>
     </ThemeProvider>

@@ -12,4 +12,5 @@ public class UserResponseDTO{
     private Integer userID;
     private String username;
     private String email;
+    private boolean admin;
 }

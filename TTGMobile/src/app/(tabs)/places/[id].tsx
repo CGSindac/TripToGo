@@ -23,6 +23,7 @@ const explore = { tab: 'explore', label: 'Explore', path: '/(tabs)/explore' } as
 const destinations = [
   { tab: 'home', label: 'Recommended places', path: '/(tabs)/home' },
   { tab: 'browse', label: 'Browse places', path: '/(tabs)/browse' },
+  { tab: 'map', label: 'Lipa City map', path: '/map' },
   explore,
   { tab: 'reviews', label: 'Reviews', path: '/(tabs)/reviews' },
 ] as const;

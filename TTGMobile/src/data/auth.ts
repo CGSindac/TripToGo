@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { ApiError, request } from './api';
 import { placeDetailsHref } from './places';
 
-export type Account = { userID: number; username: string; email: string };
+export type Account = { userID: number; username: string; email: string; admin?: boolean };
 type Session = { token: string; account: Account };
 type Profile = Pick<Account, 'username' | 'email'>;
 

@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
 import {
-  KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError, formatAddress } from '../data/api';
+import { insideLipa, useLipaBoundary } from '../data/lipa-map';
+import { placeCategories } from '../data/places';
+import type { MapPoint } from '../data/places';
 import { getReviewTags, submitReview } from '../data/reviews';
 import type { Review, ReviewPlace, ReviewTag } from '../data/reviews';
+import LocationMap from './LocationMap';
 
 export type ReviewDialogState =
   | { mode: 'compose'; place?: ReviewPlace; query?: string }
@@ -54,6 +58,37 @@ function ReviewSummary({ review }: { review: Review }) {
   );
 }
 
+function PlacePinPicker({ point, onChoose, onClose }: {
+  point?: MapPoint; onChoose: (point: MapPoint) => void; onClose: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const { boundary, failed, retry } = useLipaBoundary();
+  const [selected, setSelected] = useState(point);
+  const [invalid, setInvalid] = useState(false);
+  return (
+    <Modal animationType="slide" onRequestClose={onClose}>
+      <View style={[styles.screen, styles.pinScreen, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 12 }]}>
+        <Pressable accessibilityRole="button" style={styles.action} onPress={onClose}><Text style={styles.link}>Cancel</Text></Pressable>
+        <Text accessibilityRole="header" style={styles.title}>Choose a map pin</Text>
+        <Text style={styles.body}>{Platform.OS === 'android'
+          ? 'Move the map so the circle is over a place inside the Lipa City outline.'
+          : 'Tap the place inside the outline of Lipa City.'}</Text>
+        <View style={styles.mapPicker}>
+          {boundary ? <LocationMap boundary={boundary} pickedPoint={selected} onPick={(value) => {
+            const inside = insideLipa(boundary, value);
+            setInvalid(!inside);
+            if (inside) setSelected(value);
+          }} /> : failed ? <Pressable accessibilityRole="button" style={styles.action} onPress={retry}>
+            <Text style={styles.link}>Could not load the map. Try again.</Text>
+          </Pressable> : <ActivityIndicator color="#593BFA" accessibilityLabel="Loading location picker" />}
+        </View>
+        {invalid && <Text accessibilityRole="alert" style={styles.error}>Select a point inside Lipa City.</Text>}
+        <ReviewButton label="Use this pin" disabled={!selected || invalid} onPress={() => { if (selected) onChoose(selected); }} />
+      </View>
+    </Modal>
+  );
+}
+
 function ReviewForm({ dialog, saving, onSaving, onSubmitted, onSignIn }: {
   dialog: Exclude<ReviewDialogState, { mode: 'view' }>;
   saving: boolean;
@@ -66,9 +101,13 @@ function ReviewForm({ dialog, saving, onSaving, onSubmitted, onSignIn }: {
   const proposal = review?.proposedLocation;
   const [name, setName] = useState(proposal?.name ?? (dialog.mode === 'compose' ? dialog.query : '') ?? '');
   const [barangay, setBarangay] = useState(proposal?.address.barangay ?? '');
-  const [city, setCity] = useState(proposal?.address.city ?? '');
-  const [province, setProvince] = useState(proposal?.address.province ?? '');
-  const [country, setCountry] = useState(proposal?.address.country ?? 'Philippines');
+  const [description, setDescription] = useState(proposal?.description ?? '');
+  const [price, setPrice] = useState(proposal?.estimatedCostPhp?.toString() ?? '');
+  const [category, setCategory] = useState(() => placeCategories.find((item) => review?.tagCodes.includes(item.code))?.code ?? '');
+  const [point, setPoint] = useState<MapPoint | undefined>(() =>
+    typeof proposal?.latitude === 'number' && typeof proposal.longitude === 'number'
+      ? { latitude: proposal.latitude, longitude: proposal.longitude } : undefined);
+  const [pickingPin, setPickingPin] = useState(false);
   const [tagOptions, setTagOptions] = useState<ReviewTag[]>([]);
   const [tagStatus, setTagStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [tagAttempt, setTagAttempt] = useState(0);
@@ -96,9 +135,12 @@ function ReviewForm({ dialog, saving, onSaving, onSubmitted, onSignIn }: {
   const submit = async () => {
     if (submitting.current) return;
     const rating = /^(?:[1-9]|10)$/;
-    const address = { barangay: barangay.trim(), city: city.trim(), province: province.trim(), country: country.trim() };
-    if (!place && (!name.trim() || Object.values(address).some((field) => !field))) {
-      return setError('Enter a place name and complete address.');
+    const address = { barangay: barangay.trim(), city: 'Lipa City', province: 'Batangas', country: 'Philippines' };
+    if (!place && (!name.trim() || !address.barangay || !point || !category)) {
+      return setError('Enter a place name and barangay, choose a category, and select a map pin.');
+    }
+    if (!place && price.trim() && !/^\d{1,8}(?:\.\d{1,2})?$/.test(price.trim())) {
+      return setError('Enter a nonnegative price in pesos with up to two decimal places.');
     }
     if (!rating.test(enjoyment.trim()) || !rating.test(budget.trim())) {
       return setError('Enter a whole number from 1 to 10 for each rating.');
@@ -110,8 +152,12 @@ function ReviewForm({ dialog, saving, onSaving, onSubmitted, onSignIn }: {
     setError('');
     try {
       const saved = await submitReview({
-        ...(place ? { locationId: place.id } : { newLocation: { name: name.trim(), address } }),
-        tagCodes, enjoymentRating: Number(enjoyment), budgetRating: Number(budget), writtenReview: text.trim(),
+        ...(place ? { locationId: place.id } : { newLocation: {
+          name: name.trim(), address, ...point, description: description.trim(),
+          estimatedCostPhp: price.trim() ? Number(price) : undefined,
+        } }),
+        tagCodes: place ? tagCodes : [category, ...tagCodes.filter((code) => !placeCategories.some((item) => item.code === code))],
+        enjoymentRating: Number(enjoyment), budgetRating: Number(budget), writtenReview: text.trim(),
       });
       onSubmitted(saved);
     } catch (error) {
@@ -132,12 +178,30 @@ function ReviewForm({ dialog, saving, onSaving, onSubmitted, onSignIn }: {
         </View>
       ) : (
         <>
-          <Text style={styles.body}>New locations are reviewed before publication.</Text>
+          <Text style={styles.body}>Suggest a place in Lipa City, Batangas. An admin reviews it before publication.</Text>
           <Field label="Place name" value={name} onChangeText={setName} maxLength={255} editable={!saving} />
           <Field label="Barangay" value={barangay} onChangeText={setBarangay} maxLength={255} editable={!saving} />
-          <Field label="City" value={city} onChangeText={setCity} maxLength={255} editable={!saving} />
-          <Field label="Province" value={province} onChangeText={setProvince} maxLength={255} editable={!saving} />
-          <Field label="Country" value={country} onChangeText={setCountry} maxLength={25} editable={!saving} />
+          <Field label="Place description (optional)" value={description} onChangeText={setDescription} multiline maxLength={2000} editable={!saving} />
+          <Field label="Estimated cost per person in pesos (optional)" value={price} onChangeText={setPrice}
+            keyboardType="decimal-pad" maxLength={11} editable={!saving} />
+          <Text style={styles.fieldLabel}>Place category</Text>
+          <View style={styles.tags}>
+            {placeCategories.map((item) => (
+              <Pressable key={item.code} accessibilityRole="button" accessibilityState={{ selected: category === item.code }}
+                disabled={saving} style={[styles.tag, category === item.code && styles.tagSelected]} onPress={() => setCategory(item.code)}>
+                <Text style={[styles.fieldLabel, category === item.code && styles.tagTextSelected]}>{item.name}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Pressable accessibilityRole="button" disabled={saving} style={styles.action} onPress={() => {
+            Keyboard.dismiss();
+            setPickingPin(true);
+          }}><Text style={styles.link}>{point ? 'Change pin' : 'Drop a pin'}</Text></Pressable>
+          {point && <Text style={styles.body}>Pin {point.latitude.toFixed(5)}, {point.longitude.toFixed(5)}</Text>}
+          {pickingPin && <PlacePinPicker point={point} onClose={() => setPickingPin(false)} onChoose={(value) => {
+            setPoint(value);
+            setPickingPin(false);
+          }} />}
         </>
       )}
       <View style={styles.ratingRow}>
@@ -154,11 +218,11 @@ function ReviewForm({ dialog, saving, onSaving, onSubmitted, onSignIn }: {
           <Text style={styles.link}>Could not load tags. Try again.</Text>
         </Pressable>
       )}
-      {tagOptions.length > 0 && (
+      {tagOptions.some((tag) => !placeCategories.some((item) => item.code === tag.code)) && (
         <View style={styles.field}>
           <Text style={styles.fieldLabel}>Tags (optional)</Text>
           <View style={styles.tags}>
-            {tagOptions.map((tag) => {
+            {tagOptions.filter((tag) => !placeCategories.some((item) => item.code === tag.code)).map((tag) => {
               const selected = tagCodes.includes(tag.code);
               return (
                 <Pressable key={tag.code} accessibilityRole="checkbox" accessibilityState={{ checked: selected }}
@@ -246,6 +310,8 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.72 },
   disabled: { opacity: 0.5 },
   form: { gap: 14 },
+  pinScreen: { gap: 8, paddingHorizontal: 24, width: '100%', maxWidth: 840, alignSelf: 'center' },
+  mapPicker: { flex: 1, minHeight: 120, backgroundColor: '#F8F6FF', overflow: 'hidden', borderRadius: 14 },
   ratingRow: { flexDirection: 'row', gap: 12 },
   field: { flex: 1, minWidth: 0, gap: 5 },
   fieldLabel: { color: '#17133D', fontSize: 14, fontWeight: '700' },

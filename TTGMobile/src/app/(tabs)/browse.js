@@ -1,13 +1,13 @@
 // src/app/(tabs)/browse.js  — Browse
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Alert, Animated, Image, Modal, Pressable, RefreshControl, ScrollView,
+  Animated, Image, Modal, Pressable, RefreshControl, ScrollView,
   StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import ProfileButton from '../../components/ProfileButton';
-import { getPlaces, placeDetailsHref, sampleBrowsePlaces } from '../../data/places';
+import { getPlaces, placeCategories, placeDetailsHref, sampleBrowsePlaces } from '../../data/places';
 
 const IMG = {
   logo: require('../../../assets/images/logo-mark.png'),
@@ -34,7 +34,7 @@ const TAG = {
   Restaurants: { bg: '#FFF0E6', fg: '#A8390A' },
   Shops: { bg: '#FDE9F8', fg: '#A3208F' },
 };
-const CATEGORIES = ['All', 'Attractions', 'Restaurants', 'Shops'];
+const CATEGORIES = ['All', ...placeCategories.map(({ name }) => name)];
 const SORTS = [
   { key: 'rating', label: 'Top rated' },
   { key: 'cost', label: 'Lowest cost' },
@@ -44,12 +44,6 @@ const RATINGS = [{ v: 0, label: 'Any rating' }, { v: 4, label: '4.0 and up' }, {
 
 // ---------- DATA ----------
 const CITY = { city: 'Lipa City, Batangas' };
-const CATEGORY_TAGS = {
-  Attractions: ['attraction', 'attractions'],
-  Restaurants: ['restaurant', 'restaurants'],
-  Shops: ['shop', 'shops'],
-};
-
 async function fetchPlaces(category, query, signal) {
   let places = [];
   try {
@@ -59,8 +53,6 @@ async function fetchPlaces(category, query, signal) {
       const result = await getPlaces(query, page, signal);
       places.push(...result.content.map((place) => ({
         ...place,
-        category: Object.keys(CATEGORY_TAGS).find((key) =>
-          place.tags.some((name) => CATEGORY_TAGS[key].includes(name.toLowerCase()))),
         rating: place.enjoymentRating == null ? null : place.enjoymentRating / 2,
       })));
       totalPages = result.page.totalPages;
@@ -227,11 +219,6 @@ export default function Browse() {
         : a.name.localeCompare(b.name)
     );
 
-  const changeLocation = () => {
-    // TODO: open a location picker and save the chosen city
-    Alert.alert('Change location', 'Location picker coming soon.');
-  };
-
   return (
     <View style={{ flex: 1, backgroundColor: '#FFF' }}>
       <ScrollView
@@ -266,9 +253,10 @@ export default function Browse() {
         <View style={[s.rowBetween, s.locRow]}>
           <View style={s.row}>
             <Image source={IMG.pin} style={s.icon20} />
-            <Text style={s.city}>{data?.location?.city || 'Your location'}</Text>
+            <Text style={s.city}>{CITY.city}</Text>
           </View>
-          <Pressable onPress={changeLocation} hitSlop={8}><Text style={s.link}>Change</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/map', params: { search: query } })}
+            hitSlop={8}><Text style={s.link}>Map view</Text></Pressable>
         </View>
 
         {/* Categories */}
@@ -362,7 +350,7 @@ const s = StyleSheet.create({
   locRow: { marginHorizontal: 24, marginTop: 14, height: 32 },
   city: { marginLeft: 6, fontSize: 18, fontWeight: '800', color: C.ink },
   link: { fontSize: 14, fontWeight: '800', color: C.primary },
-  chips: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: 24, marginTop: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginHorizontal: 24, marginTop: 8 },
   chip: { height: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1.5, borderColor: C.border, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center' },
   chipOn: { backgroundColor: C.primary, borderColor: C.primary },
   chipText: { fontSize: 14, fontWeight: '600', color: C.ink },

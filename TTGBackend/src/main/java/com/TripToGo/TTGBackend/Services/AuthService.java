@@ -53,9 +53,13 @@ public class AuthService {
     }
 
     public void requireAdmin(User user) {
-        if (accounts.findAdmin(user.getUserId()).isEmpty()) {
+        if (!isAdmin(user)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Administrator access is required.");
         }
+    }
+
+    public boolean isAdmin(User user) {
+        return accounts.findAdmin(user.getUserId()).isPresent();
     }
 
     public void logout(String authorization) {

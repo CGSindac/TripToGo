@@ -122,7 +122,11 @@ public class ReviewService {
         review.setEnjoymentRating(requireWholeNumber(request.enjoymentRating(), 1, 10, "enjoymentRating"));
         review.setBudgetRating(requireWholeNumber(request.budgetRating(), 1, 10, "budgetRating"));
         review.setWrittenReview(normalizeReviewText(request.writtenReview()));
-        review.addTags(resolveTags(request.tagCodes()));
+        Set<Tag> selectedTags = resolveTags(request.tagCodes());
+        if (proposal != null && selectedTags.stream().filter(tag -> isPlaceCategory(tag.getCode())).count() != 1) {
+            throw badRequest("Select one category for the proposed location.");
+        }
+        review.addTags(selectedTags);
 
         if (existingLocation) {
             Location location = lockLocation(locationId);
@@ -155,7 +159,7 @@ public class ReviewService {
         locationService.lockLocationIdentity(proposal.getKey());
         Location location = matchingLocation(proposal)
                 .map(match -> lockLocation(match.getLocationID()))
-                .orElseGet(() -> createLocation(proposal));
+                .orElseGet(() -> createLocation(proposal, review.getTags()));
         review.setLocation(location);
         review.setStatus(ReviewStatus.PENDING);
         return toResponse(review, true);
@@ -209,20 +213,32 @@ public class ReviewService {
                 proposal.getCity(), proposal.getBarangay()).stream().findFirst();
     }
 
-    private Location createLocation(ReviewLocationProposal proposal) {
+    private Location createLocation(ReviewLocationProposal proposal, Set<Tag> submittedTags) {
         Location location = new Location();
         location.setName(proposal.getName());
         location.setCountry(proposal.getCountry());
         location.setProvince(proposal.getProvince());
         location.setCity(proposal.getCity());
         location.setBarangay(proposal.getBarangay());
+        location.setCoordinates(proposal.getLatitude(), proposal.getLongitude());
+        location.setDescription(proposal.getDescription());
+        location.setEstimatedCostPhp(proposal.getEstimatedCostPhp());
+        location.getTags().addAll(submittedTags);
         return locations.save(location);
     }
 
     private static void verify(Review review, Admin admin) {
-        review.getLocation().getTags().addAll(review.getTags());
+        review.getTags().stream().filter(tag -> !isPlaceCategory(tag.getCode()))
+                .forEach(review.getLocation().getTags()::add);
         review.setVerifiedBy(admin);
         review.setStatus(ReviewStatus.VERIFIED);
+    }
+
+    private static boolean isPlaceCategory(String code) {
+        return switch (code.strip()) {
+            case "ATRC", "REST", "CAFE", "SHOP", "LOCL" -> true;
+            default -> false;
+        };
     }
 
     private Set<Tag> resolveTags(List<String> codes) {
@@ -240,17 +256,23 @@ public class ReviewService {
         return new HashSet<>(selected);
     }
 
-    private static ReviewLocationProposal normalizeProposal(NewLocation newLocation) {
+    private ReviewLocationProposal normalizeProposal(NewLocation newLocation) {
         Address address = newLocation.address();
         if (address == null) {
             throw badRequest("A proposed location requires an address.");
         }
+        if (newLocation.latitude() == null && newLocation.longitude() == null) {
+            throw badRequest("Select a map pin for the proposed location.");
+        }
+        String country = requireLine(address.country(), "country", 25);
+        String province = requireLine(address.province(), "province", 255);
+        String city = requireLine(address.city(), "city", 255);
+        locationService.validatePin(newLocation.latitude(), newLocation.longitude(), country, province, city);
         return new ReviewLocationProposal(
                 requireLine(newLocation.name(), "location name", 255),
-                requireLine(address.country(), "country", 25),
-                requireLine(address.province(), "province", 255),
-                requireLine(address.city(), "city", 255),
-                requireLine(address.barangay(), "barangay", 255));
+                country, province, city, requireLine(address.barangay(), "barangay", 255),
+                newLocation.latitude(), newLocation.longitude(), LocationService.normalizeDescription(newLocation.description()),
+                LocationService.normalizeCost(newLocation.estimatedCostPhp()));
     }
 
     private static int requireWholeNumber(BigDecimal value, int minimum, int maximum, String field) {
@@ -299,7 +321,8 @@ public class ReviewService {
         NewLocation details = null;
         if (includeProposal && proposal != null) {
             details = new NewLocation(proposal.getName(),
-                    new Address(proposal.getCountry(), proposal.getProvince(), proposal.getCity(), proposal.getBarangay()));
+                    new Address(proposal.getCountry(), proposal.getProvince(), proposal.getCity(), proposal.getBarangay()),
+                    proposal.getLatitude(), proposal.getLongitude(), proposal.getDescription(), proposal.getEstimatedCostPhp());
         }
         String locationName = location != null ? location.getLocName() : details == null ? null : details.name();
         Address locationAddress = location == null ? null
