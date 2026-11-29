@@ -9,7 +9,6 @@ import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.TripToGo.TTGBackend.DTOs.UserDTOs.UserResponseDTO;
 import com.TripToGo.TTGBackend.DTOs.UserDTOs.UserRegisterDTO;
 import com.TripToGo.TTGBackend.Models.User;
 import com.TripToGo.TTGBackend.Repositories.UserRepository;
@@ -59,20 +58,13 @@ public class UserService {
         String username = newUser.getUsername().strip();
         String email = newUser.getEmail().strip();
         String password = newUser.getPassword();
-        if (!username.matches("[A-Za-z0-9_.]{3,50}") || email.length() > 100
-                || !email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")
-                || password.length() < 8 || password.length() > 255) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a valid username, email, and password.");
-        }
+        validateProfile(username, email);
+        validatePassword(password);
         User user = new User();
         user.setUsername(username);
         user.setEmail(email);
         user.setPasswordHash(encodePassword(password));
-        try {
-            return userRepository.saveAndFlush(user);
-        } catch (DataIntegrityViolationException exception) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "That username or email is already taken.");
-        }
+        return saveProfile(user);
     }
 
     @Transactional
@@ -83,12 +75,9 @@ public class UserService {
         String identifier = login.strip();
         User user = (identifier.contains("@") ? userRepository.findByEmail(identifier)
                 : userRepository.findByUsername(identifier)).filter(User::isActive).orElseThrow(UserService::invalidLogin);
-        String stored = user.getPasswordHash();
-        if (stored.startsWith(HASH_PREFIX)) {
-            if (!PASSWORDS.matches(password, stored.substring(HASH_PREFIX.length()))) throw invalidLogin();
-        } else {
+        if (!matchesPassword(password, user.getPasswordHash())) throw invalidLogin();
+        if (!user.getPasswordHash().startsWith(HASH_PREFIX)) {
             // Earlier versions stored passwords directly. Upgrade them after a successful login.
-            if (!stored.equals(password)) throw invalidLogin();
             user.setPasswordHash(encodePassword(password));
         }
         return user;
@@ -98,6 +87,40 @@ public class UserService {
         return HASH_PREFIX + PASSWORDS.encode(password);
     }
 
+    private static boolean matchesPassword(String password, String stored) {
+        return password != null && password.length() <= 255 && (stored.startsWith(HASH_PREFIX)
+                ? PASSWORDS.matches(password, stored.substring(HASH_PREFIX.length())) : stored.equals(password));
+    }
+
+    private static void validateProfile(String username, String email) {
+        if (!username.matches("[A-Za-z0-9_.]{3,50}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Use 3 to 50 letters, numbers, dots or underscores for your username.");
+        }
+        if (email.length() > 100 || !email.matches("[^\\s@\\p{Cntrl}]+@[^\\s@\\p{Cntrl}]+\\.[^\\s@\\p{Cntrl}]+")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a valid email address.");
+        }
+    }
+
+    private static void validatePassword(String password) {
+        if (password == null || password.length() < 8 || password.length() > 255) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use 8 to 255 characters for your password.");
+        }
+    }
+
+    private User saveProfile(User user) {
+        try {
+            return userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException exception) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "That username or email is already taken.");
+        }
+    }
+
+    private User lockActiveUser(int userId) {
+        return userRepository.findForUpdate(userId).filter(User::isActive).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please log in to continue."));
+    }
+
     private static ResponseStatusException invalidLogin() {
         return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Incorrect email, username, or password.");
     }
@@ -105,8 +128,7 @@ public class UserService {
     @Transactional 
     public User deleteUser(Integer id)
     {
-        User user = userRepository.findById(id)
-                    .orElse(null);
+        User user = userRepository.findForUpdate(id).orElse(null);
 
         if (user == null) return null;
 
@@ -119,18 +141,24 @@ public class UserService {
         return userRepository.save(user);
     }
 
-    @Transactional 
-    public User updateUser(UserResponseDTO newUser)
-    {
-        User user = userRepository.findById(newUser.getUserID()).orElse(null);
-
-        if (user == null) return null; 
-
-        user.setUsername(newUser.getUsername());
-        user.setEmail(newUser.getEmail());
-
-        return userRepository.save(user);
+    @Transactional
+    public User updateProfile(int userId, String username, String email) {
+        String cleanUsername = username == null ? "" : username.strip();
+        String cleanEmail = email == null ? "" : email.strip();
+        validateProfile(cleanUsername, cleanEmail);
+        User user = lockActiveUser(userId);
+        user.setUsername(cleanUsername);
+        user.setEmail(cleanEmail);
+        return saveProfile(user);
     }
 
-    
+    @Transactional
+    public void changePassword(int userId, String currentPassword, String newPassword) {
+        validatePassword(newPassword);
+        User user = lockActiveUser(userId);
+        if (!matchesPassword(currentPassword, user.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Your current password is incorrect.");
+        }
+        user.setPasswordHash(encodePassword(newPassword));
+    }
 }

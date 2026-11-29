@@ -3,10 +3,12 @@ package com.TripToGo.TTGBackend.Components;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
 
 import com.TripToGo.TTGBackend.DTOs.UserDTOs.UserResponseDTO;
 import com.TripToGo.TTGBackend.Models.User;
 
+@Component
 public class UserResponseMapper implements ResponseMapper<User, UserResponseDTO>{
     
     @Override 
