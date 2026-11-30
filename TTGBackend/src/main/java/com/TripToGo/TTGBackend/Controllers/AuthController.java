@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -23,6 +24,7 @@ import com.TripToGo.TTGBackend.Services.UserService;
 
 @RestController 
 @CrossOrigin
+@RequestMapping ("/auth")
 public class AuthController {
     public record LoginRequest(String login, String password) {}
     public record LoginResponse(String token, UserResponseDTO account) {}
@@ -38,29 +40,29 @@ public class AuthController {
         this.mapper = mapper;
     }
 
-    @GetMapping("/auth/health")
+    @GetMapping("/health")
     public String healthCheck()
     {
         return "Users Endpoint healthy";
     }
 
-    @PostMapping("/auth/login")
+    @PostMapping("/login")
     public LoginResponse login(@RequestBody LoginRequest request) {
         return loginResponse(auth.login(request.login(), request.password()));
     }
 
-    @PostMapping("/auth/register")
+    @PostMapping("/register")
     public LoginResponse register(@RequestBody UserRegisterDTO request) {
         return loginResponse(auth.register(request));
     }
 
-    @PostMapping("/auth/logout")
+    @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         auth.logout(authorization);
     }
 
-    @PutMapping("/auth/change-password")
+    @PutMapping("/change-password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changePassword(@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody ChangePasswordRequest request) {
