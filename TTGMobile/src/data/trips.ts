@@ -1,0 +1,48 @@
+import { request } from './api';
+import { signedInRequest } from './auth';
+import type { ReviewTag } from './reviews';
+
+type TripPlan = {
+  name?: string;
+  startDate?: string;
+  endDate?: string;
+  budgetPhp?: number;
+  tagCodes: string[];
+};
+
+type TripStop = {
+  locationId: number;
+  name: string;
+  visitDay: number;
+  estimatedCostPhp: number | null;
+};
+
+type SavedTrip = TripPlan & {
+  tripId: number;
+  estimatedCostPhp: number;
+  stops: TripStop[];
+};
+
+export function getTripTags(signal: AbortSignal) {
+  return request<ReviewTag[]>('/locations/tags', 'Could not load tags.', { signal });
+}
+
+export function createTripTag(name: string) {
+  return signedInRequest<ReviewTag>('/tags', 'Could not create the tag.', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function createTrip(plan: TripPlan) {
+  return signedInRequest<SavedTrip>('/trips', 'Could not create the trip.', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(plan),
+  });
+}
+
+export function getCurrentTrip(signal: AbortSignal) {
+  return signedInRequest<SavedTrip | undefined>('/trips/current', 'Could not load your current trip.', { signal });
+}

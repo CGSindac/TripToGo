@@ -1,8 +1,11 @@
 package com.TripToGo.TTGBackend.Models;
 
+import java.math.BigDecimal;
 import java.util.Set;
 import java.util.HashSet;
 import java.util.List;
+
+import org.hibernate.annotations.BatchSize;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -45,6 +48,12 @@ public class Location {
     @Column (name = "location_description")
     private String description;
 
+    private Double latitude;
+    private Double longitude;
+
+    @Column(precision = 10, scale = 2)
+    private BigDecimal estimatedCostPhp;
+
     @Column (name = "enjoyment_rating")
     private float enojymentRating = 0.0f;
 
@@ -52,6 +61,7 @@ public class Location {
     private float budgetRating = 0.0f;
 
     @ManyToMany 
+    @BatchSize(size = 20)
     @JoinTable (
         name = "location_tags",
         joinColumns = @JoinColumn (name = "location_id"),
@@ -71,6 +81,9 @@ public class Location {
     public String getCity() { return city; }
     public String getBarangay() { return barangay; }
     public String getDescription() { return description; }
+    public Double getLatitude() { return latitude; }
+    public Double getLongitude() { return longitude; }
+    public BigDecimal getEstimatedCostPhp() { return estimatedCostPhp; }
     public float getEnjoymentRating() { return  enojymentRating; }
     public float getBudgetRating() { return budgetRating; }
     public Set<Tag> getTags() {return tags; }
@@ -82,5 +95,10 @@ public class Location {
     public void setCity(String city) {this.city = city;}
     public void setBarangay(String barangay) {this.barangay=barangay;}
     public void setDescription(String description) {this.description=description;}
+    public void setCoordinates(Double latitude, Double longitude) {
+        this.latitude = latitude;
+        this.longitude = longitude;
+    }
+    public void setEstimatedCostPhp(BigDecimal cost) { this.estimatedCostPhp = cost; }
     public void setTags(Set<Tag> tags) {this.tags = tags; }
 }
