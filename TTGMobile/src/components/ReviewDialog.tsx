@@ -118,6 +118,7 @@ function ReviewForm({ dialog, saving, onSaving, onSubmitted, onSignIn }: {
   const [error, setError] = useState('');
   const [signInRequired, setSignInRequired] = useState(false);
   const submitting = useRef(false);
+  const availableCategories = placeCategories.filter((item) => tagOptions.some((tag) => tag.code === item.code));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -136,8 +137,17 @@ function ReviewForm({ dialog, saving, onSaving, onSubmitted, onSignIn }: {
     if (submitting.current) return;
     const rating = /^(?:[1-9]|10)$/;
     const address = { barangay: barangay.trim(), city: 'Lipa City', province: 'Batangas', country: 'Philippines' };
+    if (!place && tagStatus !== 'ready') {
+      return setError('Load the place categories before submitting.');
+    }
+    if (!place && availableCategories.length === 0) {
+      return setError('No place categories are configured on the server.');
+    }
     if (!place && (!name.trim() || !address.barangay || !point || !category)) {
       return setError('Enter a place name and barangay, choose a category, and select a map pin.');
+    }
+    if (!place && !availableCategories.some((item) => item.code === category)) {
+      return setError('That category is no longer available. Choose another category.');
     }
     if (!place && price.trim() && !/^\d{1,8}(?:\.\d{1,2})?$/.test(price.trim())) {
       return setError('Enter a nonnegative price in pesos with up to two decimal places.');
@@ -185,8 +195,11 @@ function ReviewForm({ dialog, saving, onSaving, onSubmitted, onSignIn }: {
           <Field label="Estimated cost per person in pesos (optional)" value={price} onChangeText={setPrice}
             keyboardType="decimal-pad" maxLength={11} editable={!saving} />
           <Text style={styles.fieldLabel}>Place category</Text>
+          {tagStatus === 'ready' && availableCategories.length === 0 && (
+            <Text style={styles.body}>No place categories are configured on the server.</Text>
+          )}
           <View style={styles.tags}>
-            {placeCategories.map((item) => (
+            {availableCategories.map((item) => (
               <Pressable key={item.code} accessibilityRole="button" accessibilityState={{ selected: category === item.code }}
                 disabled={saving} style={[styles.tag, category === item.code && styles.tagSelected]} onPress={() => setCategory(item.code)}>
                 <Text style={[styles.fieldLabel, category === item.code && styles.tagTextSelected]}>{item.name}</Text>
