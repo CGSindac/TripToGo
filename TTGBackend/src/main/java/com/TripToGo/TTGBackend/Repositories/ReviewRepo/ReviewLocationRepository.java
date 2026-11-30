@@ -17,8 +17,33 @@ import jakarta.persistence.LockModeType;
 public interface ReviewLocationRepository extends JpaRepository<Location, Integer> {
     Page<Location> findByLocNameContainingIgnoreCase(String name, Pageable page);
 
-    Page<Location> findDistinctByLocNameContainingIgnoreCaseAndTags_CodeIn(String name, Collection<String> codes,
-            Pageable page);
+    @Query("""
+            select distinct l from Location l left join fetch l.tags
+            where lower(l.city) in ('lipa', 'lipa city', 'city of lipa')
+                and lower(l.province) = 'batangas' and lower(l.country) = 'philippines'
+            """)
+    List<Location> findTripCandidates();
+
+    @Query("""
+            select l from Location l
+            where (:mapped = false or (l.latitude is not null and l.longitude is not null))
+              and (:filterTags = false or exists (select t.code from Location tagged join tagged.tags t
+                  where tagged = l and t.code in :codes))
+              and (replace(lower(concat(l.locName, ' ', coalesce(l.barangay, ''), ' ', coalesce(l.city, ''), ' ',
+                  l.province, ' ', l.country)), 'é', 'e') like :pattern escape '!'
+                  or exists (select t.code from Location tagged join tagged.tags t
+                      where tagged = l and replace(lower(t.name), 'é', 'e') like :pattern escape '!'))
+            """)
+    Page<Location> searchCatalog(String pattern, boolean mapped, boolean filterTags, Collection<String> codes, Pageable page);
+
+    String DISTANCE_SCORE = "(sin(radians(:latitude)) * sin(radians(l.latitude)) "
+            + "+ cos(radians(:latitude)) * cos(radians(l.latitude)) * cos(radians(l.longitude - :longitude)))";
+    String NEARBY = " from locations l where l.latitude is not null and l.longitude is not null and "
+            + DISTANCE_SCORE + " >= cos(:radiusKm / 6371.0)";
+
+    @Query(value = "select l.*" + NEARBY + " order by " + DISTANCE_SCORE + " desc, l.location_id",
+            countQuery = "select count(*)" + NEARBY, nativeQuery = true)
+    Page<Location> findNearby(double latitude, double longitude, double radiusKm, Pageable page);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select l from Location l where l.locationId = :locationId")

@@ -1,5 +1,6 @@
 package com.TripToGo.TTGBackend.Services;
 
+import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.TripToGo.TTGBackend.Components.LipaBoundary;
 import com.TripToGo.TTGBackend.DTOs.LocationDTOs.LocationRequestDTO;
 import com.TripToGo.TTGBackend.DTOs.LocationDTOs.LocationRequestDTO.Address;
 import com.TripToGo.TTGBackend.DTOs.LocationDTOs.LocationResponseDTO;
@@ -40,41 +42,50 @@ public class LocationService {
     private final ReviewRepository reviews;
     private final ReviewTagRepository tags;
     private final LocationRepository locationRepository;
+    private final LipaBoundary boundary;
 
     public LocationService(ReviewLocationRepository locations, ReviewRepository reviews,
-            ReviewTagRepository tags, LocationRepository locationRepository) {
+            ReviewTagRepository tags, LocationRepository locationRepository, LipaBoundary boundary) {
         this.locations = locations;
         this.reviews = reviews;
         this.tags = tags;
         this.locationRepository = locationRepository;
+        this.boundary = boundary;
     }
 
     /**
      * 
-     * @param search refers to a location's name, will be used to find locations with the same attribure ('name')
-     * @param tagCodes refers to a location's tag/s; works in conjunction with search 
-     * @param page refers to the pagination of the response
-     * @return Returns a Page Object containing locations 
+     * @param search place name, address, or tag text
+     * @param tagCodes optional tag codes to filter the results
+     * @param mapped whether to include only places with coordinates
+     * @param page zero-based page number
+     * @return page of matching places
      */
 
-    public Page<LocationResponseDTO> browse(String search, List<String> tagCodes, int page) {
-        if (page < 0 || page > Integer.MAX_VALUE / PAGE_SIZE) throw badRequest("Invalid page number.");
-    
-
-        String name = line(search, "search", 255, false);
+    public Page<LocationResponseDTO> browse(String search, List<String> tagCodes, boolean mapped, int page) {
+        String term = line(search == null ? null : search.replace(',', ' '), "search", 255, false)
+                .toLowerCase(Locale.ROOT).replace('é', 'e');
+        String pattern = "%" + term.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
         List<String> codes = tagCodes == null ? List.of()
                 : tagCodes.stream()
                         .map(code -> line(code, "tag", 4, false))
                         .filter(code -> !code.isEmpty())
                         .distinct()
                         .toList();
-        PageRequest paging = PageRequest.of(page, PAGE_SIZE, Sort.by("locName", "locationId"));
+        PageRequest paging = page(page).withSort(Sort.by("locName", "locationId"));
+        return toResponses(locations.searchCatalog(pattern, mapped, !codes.isEmpty(),
+                codes.isEmpty() ? List.of("") : codes, paging));
+    }
 
-        Page<Location> matches = codes.isEmpty()
-                ? locations.findByLocNameContainingIgnoreCase(name, paging)
-                : locations.findDistinctByLocNameContainingIgnoreCaseAndTags_CodeIn(name, codes, paging);
+    public Page<LocationResponseDTO> nearby(double latitude, double longitude, double radiusKm, int page) {
+        requireCoordinates(latitude, longitude);
+        if (!Double.isFinite(radiusKm) || radiusKm <= 0 || radiusKm > 50) {
+            throw badRequest("Radius must be greater than 0 and at most 50 km.");
+        }
+        return toResponses(locations.findNearby(latitude, longitude, radiusKm, page(page)));
+    }
 
-
+    private Page<LocationResponseDTO> toResponses(Page<Location> matches) {
         if (matches.isEmpty())  return matches.map(location -> toResponse(location, null));
         
         // Caluclates the rating during runtime
@@ -109,16 +120,17 @@ public class LocationService {
                 line(request.address().city(), "city", 255, true),
                 line(request.address().barangay(), "barangay", 255, true));
 
-        String description = request.description() == null ? "" : request.description().strip();
-
-        if (description.length() > 2000 || description.indexOf(0) >= 0) throw badRequest("Description must contain at most 2000 valid characters.");
-        
+        String description = normalizeDescription(request.description());
 
         String key = String.join("\n", name, address.country(), address.province(), address.city(), address.barangay());
         lockLocationIdentity(key.toLowerCase(Locale.ROOT));
 
 
         Location location = locationId == null ? new Location() : lockLocation(locationId);
+        boolean suppliedPin = request.latitude() != null || request.longitude() != null;
+        Double latitude = suppliedPin ? request.latitude() : location.getLatitude();
+        Double longitude = suppliedPin ? request.longitude() : location.getLongitude();
+        validatePin(latitude, longitude, address.country(), address.province(), address.city());
 
         // Checks if the inserted ocation already exists
         boolean duplicate = locations.findMatchingLocations(
@@ -132,7 +144,9 @@ public class LocationService {
         location.setProvince(address.province());
         location.setCity(address.city());
         location.setBarangay(address.barangay());
-        location.setDescription(description.isEmpty() ? null : description);
+        location.setDescription(description);
+        location.setCoordinates(latitude, longitude);
+        if (request.estimatedCostPhp() != null) location.setEstimatedCostPhp(normalizeCost(request.estimatedCostPhp()));
 
         if (request.tagCodes() != null) {
             location.setTags(resolveTags(request.tagCodes()));
@@ -207,10 +221,49 @@ public class LocationService {
                 .toList();
         Address address = new Address(location.getCountry(), location.getProvince(),
                 location.getCity(), location.getBarangay());
-        double enjoyment = ratings == null ? location.getEnjoymentRating() : ratings.getEnjoymentRating();
-        double budget = ratings == null ? location.getBudgetRating() : ratings.getBudgetRating();
+        double enjoyment = ratings == null ? 0 : ratings.getEnjoymentRating();
+        double budget = ratings == null ? 0 : ratings.getBudgetRating();
         return new LocationResponseDTO(location.getLocationID(), location.getLocName(),
-                address, location.getDescription(), options, enjoyment, budget);
+                address, location.getDescription(), options, enjoyment, budget,
+                location.getLatitude(), location.getLongitude(), location.getEstimatedCostPhp());
+    }
+
+    void validatePin(Double latitude, Double longitude, String country, String province, String city) {
+        if (latitude == null && longitude == null) return;
+        requireCoordinates(latitude, longitude);
+        if (!"Philippines".equalsIgnoreCase(country) || !"Batangas".equalsIgnoreCase(province)
+                || !Set.of("lipa", "lipa city", "city of lipa").contains(city.toLowerCase(Locale.ROOT))
+                || !boundary.covers(latitude, longitude)) {
+            throw badRequest("Select a map pin inside Lipa City, Batangas, Philippines.");
+        }
+    }
+
+    private static void requireCoordinates(Double latitude, Double longitude) {
+        if (latitude == null || longitude == null || !Double.isFinite(latitude) || !Double.isFinite(longitude)
+                || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
+            throw badRequest("Supply latitude from -90 to 90 and longitude from -180 to 180.");
+        }
+    }
+
+    static String normalizeDescription(String value) {
+        String description = value == null ? "" : value.strip();
+        if (description.length() > 2000 || description.indexOf(0) >= 0) {
+            throw badRequest("Description must contain at most 2000 valid characters.");
+        }
+        return description.isEmpty() ? null : description;
+    }
+
+    static BigDecimal normalizeCost(BigDecimal cost) {
+        if (cost != null && (cost.signum() < 0 || cost.compareTo(new BigDecimal("99999999.99")) > 0
+                || cost.stripTrailingZeros().scale() > 2)) {
+            throw badRequest("Enter a nonnegative estimated cost in pesos with up to two decimal places.");
+        }
+        return cost;
+    }
+
+    private static PageRequest page(int number) {
+        if (number < 0 || number > Integer.MAX_VALUE / PAGE_SIZE) throw badRequest("Invalid page number.");
+        return PageRequest.of(number, PAGE_SIZE);
     }
 
     /**

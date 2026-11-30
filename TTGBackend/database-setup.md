@@ -1,5 +1,46 @@
 # Database Setup for local development
 
+## Lipa City location data
+
+Run `schemas/init.sql` from the `TTGBackend` directory when setting up or upgrading a database. It adds nullable place and proposal coordinates, a peso cost estimate, and the map category tags. Existing places remain available in Browse and appear on the map after coordinates are added. Spring Boot uses this SQL-managed schema and preserves data across restarts.
+
+```powershell
+psql -h localhost -U <database-user> -d <database-name> -f schemas/init.sql
+.\mvnw.cmd spring-boot:run
+```
+
+Users can submit a map pin in **My Reviews → Review a new location**. A signed-in admin can open **My account → Review place submissions** to inspect the pin and approve the place. TripToGo identifies admins through the existing `admins.user_id` membership. Grant it only to an account designated as an administrator.
+
+The catalog uses `GET /locations`, `GET /locations/{id}`, and the existing review moderation API. `GET /locations?mapped=true` returns places with coordinates. `GET /locations/boundary` serves the city outline. `GET /locations/nearby?latitude=…&longitude=…&radiusKm=…` returns pinned places within a radius of up to 50 km, nearest first.
+
+The Lipa City boundary comes from the 2020 Philippine municipal dataset by NAMRIA, the Philippine Statistics Authority and OCHA Philippines, distributed through [geoBoundaries](https://www.geoboundaries.org/api/current/gbOpen/PHL/ADM3/) under [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/). TripToGo extracts the Lipa feature and uses it to validate user-selected coordinates.
+
+## Trips and tags
+
+Run `schemas/init.sql` again on an existing database to add the trip tables and tag creation support. The schema preserves existing accounts and places. Restart Spring Boot after updating the backend.
+
+| Method and path | Behavior |
+| --- | --- |
+| `GET /locations/tags` | Lists the shared tags available in Explore. |
+| `POST /tags` | Takes `{"name":"Heritage"}` and returns its tag code. Names are case-insensitive when checking for duplicates. |
+| `POST /trips` | Plans and saves a trip for the signed-in user. Returns the saved trip with HTTP 201. |
+| `GET /trips/current` | Returns the user's newest saved trip, or HTTP 204 if they have none. |
+| `GET /trips?page=0` | Lists the user's saved trips, newest first, with 20 trips per page. |
+
+Send the existing bearer token for `POST /tags` and all trip endpoints. The backend takes the trip owner from that token.
+
+```json
+{
+  "name": "Lipa weekend",
+  "startDate": "2027-01-09",
+  "endDate": "2027-01-10",
+  "budgetPhp": 500,
+  "tagCodes": ["ATRC", "CAFE"]
+}
+```
+
+A trip uses places in the Lipa catalog that match at least one selected tag. A match can come from a place's assigned tags or its name, barangay, or description. The planner favors places matching more tags and uses cheaper stops first among those with the same number of matches. A budget caps the sum of known per-person stop costs in pesos and excludes stops with unknown costs. Dates allow up to three stops per day for up to 14 days. With no dates, the planner makes a flexible one-day plan. Scheduling groups stops by day using the selected date range. It uses estimated venue costs and excludes transportation and opening-hour checks. Newly created tags are shared. Creating a tag leaves place assignment to the existing admin catalog endpoints.
+
 **Foreword**
 
 When reading this, the developer is assume to have a Java JDK and SDK per project specifications. This sections only aims to assist developers in integrating the database in their local environemnts.
@@ -29,7 +70,7 @@ spring.datasource.url=jdbc:postgresql://localhost:5432/main_db
 spring.datasource.username=ttgdev
 spring.datasource.password=<YOUR_SECURE_PASSWORD>
 
-spring.jpa.hibernate.ddl-auto=create
+spring.jpa.hibernate.ddl-auto=none
 spring.jpa.show-sql=true    
 spring.jpa.properties.hibernate.format_sql=true
 spring.jpa.database=postgresql

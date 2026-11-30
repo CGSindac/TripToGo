@@ -4,6 +4,25 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
 
 ## Get started
 
+Open **Browse → Map view** to explore Lipa City. The map displays published TripToGo places with coordinates. Apply the backend schema and add or approve a pinned place to populate the map.
+
+Expo Go supports the native map on Android and iOS. A standalone Android build uses the Google Maps SDK and reads `GOOGLE_MAPS_ANDROID_API_KEY` through `app.config.js`. Use an Android-restricted Maps SDK key for the app package and signing certificate. iOS uses Apple Maps. The web app uses Leaflet with [OpenStreetMap tiles](https://operations.osmfoundation.org/policies/tiles/).
+
+Set `EXPO_PUBLIC_API_URL` to the Spring Boot server URL if Expo's default development address does not reach your backend. Use the computer's LAN address when testing on a physical phone.
+
+**My location** asks for foreground permission when tapped. The app uses that position to center the map and keeps it on the device. Place submissions store the point the user selects separately on the map.
+
+## Create a trip
+
+1. Sign in and open **Explore → Create a trip**.
+2. Optionally enter a trip name, a per-person budget in pesos, and travel dates in `YYYY-MM-DD` format. Use a start date alone for a specific day.
+3. Choose the tags you want. To create one, type a name under **New tag** and tap **Add tag**. That preference can match an assigned tag or text in a place's name, barangay, or description.
+4. Tap **Create trip**. Home shows the latest saved trip under **Current trip**. Tap **View itinerary** to see its stops and open place details.
+
+Trips are saved to the signed-in account. A budget caps the combined estimated venue costs, and a date range sets how many days the itinerary can fill.
+
+## Run the app
+
 1. Install dependencies
 
    ```bash

@@ -1,5 +1,6 @@
 package com.TripToGo.TTGBackend.DTOs.LocationDTOs;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import com.TripToGo.TTGBackend.DTOs.LocationDTOs.LocationRequestDTO.Address;
@@ -12,4 +13,7 @@ public record LocationResponseDTO(
         String description,
         List<TagOption> tags,
         double enjoymentRating,
-        double budgetRating) {}
+        double budgetRating,
+        Double latitude,
+        Double longitude,
+        BigDecimal estimatedCostPhp) {}
