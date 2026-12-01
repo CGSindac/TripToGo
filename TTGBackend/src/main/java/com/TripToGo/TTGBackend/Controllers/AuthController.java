@@ -1,10 +1,7 @@
 package com.TripToGo.TTGBackend.Controllers;
 
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.CrossOrigin;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -13,7 +10,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.TripToGo.TTGBackend.Components.UserResponseMapper;
 import com.TripToGo.TTGBackend.DTOs.UserDTOs.UserRegisterDTO;
@@ -23,7 +19,6 @@ import com.TripToGo.TTGBackend.Services.AuthService.SignIn;
 import com.TripToGo.TTGBackend.Services.UserService;
 
 @RestController 
-@CrossOrigin
 @RequestMapping ("/auth")
 public class AuthController {
     public record LoginRequest(String login, String password) {}
@@ -72,9 +67,4 @@ public class AuthController {
     private LoginResponse loginResponse(SignIn signIn) {
         return new LoginResponse(signIn.token(), mapper.toDTO(signIn.user()));
     }
-
-    @ExceptionHandler(ResponseStatusException.class)
-    public ProblemDetail handleAuthError(ResponseStatusException exception) {
-        return exception.getBody();
-    }
-}   
+}
