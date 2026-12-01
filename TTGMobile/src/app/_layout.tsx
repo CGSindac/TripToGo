@@ -23,6 +23,7 @@ export default function RootLayout() {
           <Stack.Screen name="profile" />
         </Stack.Protected>
         <Stack.Protected guard={Boolean(account?.admin)}>
+          <Stack.Screen name="admin" />
           <Stack.Screen name="moderation" />
         </Stack.Protected>
       </Stack>

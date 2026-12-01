@@ -206,8 +206,8 @@ export default function Profile() {
                 </>
               )}
             </View>
-            {account.admin && <Button label="Review place submissions" variant="secondary" disabled={Boolean(busy)}
-              onPress={() => router.push('/moderation')} />}
+            {account.admin && <Button label="Admin workspace" variant="secondary" disabled={Boolean(busy)}
+              onPress={() => router.push('/admin')} />}
           </>
         ) : loadError ? (
           <View style={styles.card}>

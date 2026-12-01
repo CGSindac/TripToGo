@@ -32,7 +32,7 @@ type SamplePlace = PlaceDetails & {
   saved?: boolean;
 };
 
-type LocationResponse = {
+export type LocationResponse = {
   locationId: number;
   name: string;
   address: Address;
@@ -125,12 +125,16 @@ function toPlaceDetails(location: LocationResponse): PlaceDetails {
 }
 
 export async function getPlaces(query: string, page: number, signal: AbortSignal, options?: { mapped?: boolean }): Promise<Page<PlaceDetails>> {
+  const result = await getLocationPage(query, page, signal, options);
+  return { ...result, content: result.content.map(toPlaceDetails) };
+}
+
+export function getLocationPage(query: string, page: number, signal: AbortSignal, options?: { mapped?: boolean }) {
   const params = new URLSearchParams({ search: query, page: String(page) });
   if (options?.mapped) params.set('mapped', 'true');
-  const result = await request<Page<LocationResponse>>(
+  return request<Page<LocationResponse>>(
     `/locations?${params.toString()}`, 'Could not load places.', { signal },
   );
-  return { ...result, content: result.content.map(toPlaceDetails) };
 }
 
 export function getPlaceReviews(id: string, page: number, signal: AbortSignal) {
