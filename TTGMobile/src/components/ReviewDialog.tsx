@@ -6,12 +6,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError, formatAddress } from '../data/api';
-import { insideLipa, useLipaBoundary } from '../data/lipa-map';
 import { placeCategories } from '../data/places';
 import type { MapPoint } from '../data/places';
 import { getReviewTags, submitReview } from '../data/reviews';
 import type { Review, ReviewPlace, ReviewTag } from '../data/reviews';
-import LocationMap from './LocationMap';
+import PlacePinPicker from './PlacePinPicker';
 
 export type ReviewDialogState =
   | { mode: 'compose'; place?: ReviewPlace; query?: string }
@@ -55,37 +54,6 @@ function ReviewSummary({ review }: { review: Review }) {
       <Text style={styles.body}>Enjoyment: {review.enjoymentRating}/10 · Budget: {review.budgetRating}/10</Text>
       <Text style={[styles.status, { color: status.color, backgroundColor: status.background }]}>{status.label}</Text>
     </>
-  );
-}
-
-function PlacePinPicker({ point, onChoose, onClose }: {
-  point?: MapPoint; onChoose: (point: MapPoint) => void; onClose: () => void;
-}) {
-  const insets = useSafeAreaInsets();
-  const { boundary, failed, retry } = useLipaBoundary();
-  const [selected, setSelected] = useState(point);
-  const [invalid, setInvalid] = useState(false);
-  return (
-    <Modal animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.screen, styles.pinScreen, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 12 }]}>
-        <Pressable accessibilityRole="button" style={styles.action} onPress={onClose}><Text style={styles.link}>Cancel</Text></Pressable>
-        <Text accessibilityRole="header" style={styles.title}>Choose a map pin</Text>
-        <Text style={styles.body}>{Platform.OS === 'android'
-          ? 'Move the map so the circle is over a place inside the Lipa City outline.'
-          : 'Tap the place inside the outline of Lipa City.'}</Text>
-        <View style={styles.mapPicker}>
-          {boundary ? <LocationMap boundary={boundary} pickedPoint={selected} onPick={(value) => {
-            const inside = insideLipa(boundary, value);
-            setInvalid(!inside);
-            if (inside) setSelected(value);
-          }} /> : failed ? <Pressable accessibilityRole="button" style={styles.action} onPress={retry}>
-            <Text style={styles.link}>Could not load the map. Try again.</Text>
-          </Pressable> : <ActivityIndicator color="#593BFA" accessibilityLabel="Loading location picker" />}
-        </View>
-        {invalid && <Text accessibilityRole="alert" style={styles.error}>Select a point inside Lipa City.</Text>}
-        <ReviewButton label="Use this pin" disabled={!selected || invalid} onPress={() => { if (selected) onChoose(selected); }} />
-      </View>
-    </Modal>
   );
 }
 
@@ -323,8 +291,6 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.72 },
   disabled: { opacity: 0.5 },
   form: { gap: 14 },
-  pinScreen: { gap: 8, paddingHorizontal: 24, width: '100%', maxWidth: 840, alignSelf: 'center' },
-  mapPicker: { flex: 1, minHeight: 120, backgroundColor: '#F8F6FF', overflow: 'hidden', borderRadius: 14 },
   ratingRow: { flexDirection: 'row', gap: 12 },
   field: { flex: 1, minWidth: 0, gap: 5 },
   fieldLabel: { color: '#17133D', fontSize: 14, fontWeight: '700' },
