@@ -7,12 +7,12 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.TripToGo.TTGBackend.DTOs.UserDTOs.UserRegisterDTO;
 import com.TripToGo.TTGBackend.Models.User;
 import com.TripToGo.TTGBackend.Repositories.UserRepository;
-import jakarta.transaction.Transactional;
 
 @Service 
 public class UserService {
@@ -37,7 +37,6 @@ public class UserService {
                 .orElse(null);
     }
 
-    // 
     public Page<User> getAll(Pageable pageable)
     {   
        return userRepository.findAll(pageable);

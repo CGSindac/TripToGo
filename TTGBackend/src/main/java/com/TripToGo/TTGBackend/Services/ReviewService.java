@@ -7,7 +7,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -17,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.TripToGo.TTGBackend.Components.InputValidation;
 import com.TripToGo.TTGBackend.DTOs.ReviewDTOs.ReviewRequestDTO;
 import com.TripToGo.TTGBackend.DTOs.ReviewDTOs.ReviewResponseDTO;
 import com.TripToGo.TTGBackend.DTOs.ReviewDTOs.ReviewOptionsDTO.LocationOption;
@@ -30,8 +30,8 @@ import com.TripToGo.TTGBackend.Models.ReviewStatus;
 import com.TripToGo.TTGBackend.Models.Tag;
 import com.TripToGo.TTGBackend.Models.User;
 import com.TripToGo.TTGBackend.Models.Admin;
+import com.TripToGo.TTGBackend.Repositories.LocationRepository;
 import com.TripToGo.TTGBackend.Repositories.ReviewRepo.ReviewAccountRepository;
-import com.TripToGo.TTGBackend.Repositories.ReviewRepo.ReviewLocationRepository;
 import com.TripToGo.TTGBackend.Repositories.ReviewRepo.ReviewRepository;
 import com.TripToGo.TTGBackend.Repositories.ReviewRepo.ReviewTagRepository;
 
@@ -39,16 +39,15 @@ import com.TripToGo.TTGBackend.Repositories.ReviewRepo.ReviewTagRepository;
 @Transactional(readOnly = true)
 public class ReviewService {
     private static final int PAGE_SIZE = 20;
-    private static final Pattern WHITESPACE = Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS);
     private static final Sort RECENT_REVIEWS = Sort.by(Sort.Direction.DESC, "creationDate", "reviewID");
 
     private final ReviewRepository reviews;
-    private final ReviewLocationRepository locations;
+    private final LocationRepository locations;
     private final ReviewTagRepository tags;
     private final ReviewAccountRepository accounts;
     private final LocationService locationService;
 
-    public ReviewService(ReviewRepository reviews, ReviewLocationRepository locations,
+    public ReviewService(ReviewRepository reviews, LocationRepository locations,
             ReviewTagRepository tags, ReviewAccountRepository accounts, LocationService locationService) {
         this.reviews = reviews;
         this.locations = locations;
@@ -58,10 +57,7 @@ public class ReviewService {
     }
 
     public Page<LocationOption> locationOptions(String search, int page) {
-        String name = normalizeLine(search);
-        if (name.length() > 255 || name.codePoints().anyMatch(Character::isISOControl)) {
-            throw badRequest("Location search must contain at most 255 valid characters.");
-        }
+        String name = InputValidation.cleanLine(search, "Location search", 255, false);
         return locations.findByLocNameContainingIgnoreCase(name,
                 pageRequest(page, Sort.by("locName", "locationId")))
                 .map(location -> new LocationOption(location.getLocationID(), location.getLocName(),
@@ -247,7 +243,7 @@ public class ReviewService {
         }
         Set<String> normalizedCodes = new HashSet<>();
         for (String code : codes) {
-            normalizedCodes.add(requireLine(code, "tagCode", 4));
+            normalizedCodes.add(InputValidation.cleanLine(code, "tagCode", 4, true));
         }
         List<Tag> selected = tags.findAllById(normalizedCodes);
         if (selected.size() != normalizedCodes.size()) {
@@ -264,15 +260,15 @@ public class ReviewService {
         if (newLocation.latitude() == null && newLocation.longitude() == null) {
             throw badRequest("Select a map pin for the proposed location.");
         }
-        String country = requireLine(address.country(), "country", 25);
-        String province = requireLine(address.province(), "province", 255);
-        String city = requireLine(address.city(), "city", 255);
+        String country = InputValidation.cleanLine(address.country(), "country", 25, true);
+        String province = InputValidation.cleanLine(address.province(), "province", 255, true);
+        String city = InputValidation.cleanLine(address.city(), "city", 255, true);
         locationService.validatePin(newLocation.latitude(), newLocation.longitude(), country, province, city);
         return new ReviewLocationProposal(
-                requireLine(newLocation.name(), "location name", 255),
-                country, province, city, requireLine(address.barangay(), "barangay", 255),
-                newLocation.latitude(), newLocation.longitude(), LocationService.normalizeDescription(newLocation.description()),
-                LocationService.normalizeCost(newLocation.estimatedCostPhp()));
+                InputValidation.cleanLine(newLocation.name(), "location name", 255, true),
+                country, province, city, InputValidation.cleanLine(address.barangay(), "barangay", 255, true),
+                newLocation.latitude(), newLocation.longitude(), InputValidation.normalizeDescription(newLocation.description()),
+                InputValidation.normalizeCost(newLocation.estimatedCostPhp()));
     }
 
     private static int requireWholeNumber(BigDecimal value, int minimum, int maximum, String field) {
@@ -281,23 +277,6 @@ public class ReviewService {
             return value.intValueExact();
         }
         throw badRequest(field + " must be a whole number from " + minimum + " to " + maximum + ".");
-    }
-
-    private static String normalizeLine(String value) {
-        if (value == null) {
-            return "";
-        }
-        return WHITESPACE.matcher(Normalizer.normalize(value, Normalizer.Form.NFKC))
-                .replaceAll(" ").strip();
-    }
-
-    private static String requireLine(String value, String field, int maxLength) {
-        String normalized = normalizeLine(value);
-        if (normalized.isEmpty() || normalized.length() > maxLength
-                || normalized.codePoints().anyMatch(Character::isISOControl)) {
-            throw badRequest(field + " must contain 1 to " + maxLength + " valid characters.");
-        }
-        return normalized;
     }
 
     private static String normalizeReviewText(String value) {
@@ -344,7 +323,7 @@ public class ReviewService {
     }
 
     private static ResponseStatusException badRequest(String message) {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+        return InputValidation.badRequest(message);
     }
 
     private static ResponseStatusException conflict(String message) {
