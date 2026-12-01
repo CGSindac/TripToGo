@@ -8,7 +8,7 @@ Open **Browse → Map view** to explore Lipa City. The map displays published Tr
 
 Expo Go supports the native map on Android and iOS. A standalone Android build uses the Google Maps SDK and reads `GOOGLE_MAPS_ANDROID_API_KEY` through `app.config.js`. Use an Android-restricted Maps SDK key for the app package and signing certificate. iOS uses Apple Maps. The web app uses Leaflet with [OpenStreetMap tiles](https://operations.osmfoundation.org/policies/tiles/).
 
-Set `EXPO_PUBLIC_API_URL` to the Spring Boot server URL if Expo's default development address does not reach your backend. Use the computer's LAN address when testing on a physical phone.
+The app uses the shared Railway backend by default. To test against a local Spring Boot server, set `EXPO_PUBLIC_API_URL` in `.env.local` to the server URL. On a physical phone, use the computer's LAN address for a local server. Reload the app after changing the setting.
 
 **My location** asks for foreground permission when tapped. The app uses that position to center the map and keeps it on the device. Place submissions store the point the user selects separately on the map.
 
