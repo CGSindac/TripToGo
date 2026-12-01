@@ -1,6 +1,13 @@
 package com.TripToGo.TTGBackend.Services;
 
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.util.HexFormat;
+import java.util.UUID;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -18,6 +25,7 @@ import com.TripToGo.TTGBackend.Repositories.UserRepository;
 public class UserService {
     private static final String HASH_PREFIX = "{pbkdf2}";
     private static final Pbkdf2PasswordEncoder PASSWORDS = Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8();
+    private static final SecureRandom RANDOM = new SecureRandom();
     
     private final UserRepository userRepository;
     
@@ -124,20 +132,34 @@ public class UserService {
         return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Incorrect email, username, or password.");
     }
 
-    @Transactional 
-    public User deleteUser(Integer id)
-    {
+    @Transactional
+    public User deleteUser(Integer id) {
         User user = userRepository.findForUpdate(id).orElse(null);
-
         if (user == null) return null;
 
-        // Set information to arbitrary information
-        user.setEmail("[DELETED]");
-        user.setUsername("[DELETED]");
-        user.setPasswordHash("[DELETEED]"); // NOTE: Reencrypt without storing the hash so that It can never be reconstructed
+        // Hash with a discarded per-deletion random salt so the original data is unique and cannot be reversed.
+        user.setEmail(irreversibleHash(user.getEmail(), 100));
+        user.setUsername(irreversibleHash(user.getUsername(), 50));
+        user.setPasswordHash(encodePassword(UUID.randomUUID().toString()));
         user.setActive(false);
 
         return userRepository.save(user);
+    }
+
+    private static String irreversibleHash(String value, int maxLength) {
+        byte[] salt = new byte[32];
+        RANDOM.nextBytes(salt);
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            digest.update(salt);
+            if (value != null) {
+                digest.update(value.getBytes(StandardCharsets.UTF_8));
+            }
+            String hashed = "del_" + HexFormat.of().formatHex(digest.digest());
+            return hashed.length() > maxLength ? hashed.substring(0, maxLength) : hashed;
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 algorithm unavailable.", exception);
+        }
     }
 
     @Transactional
