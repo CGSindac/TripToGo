@@ -6,10 +6,7 @@ import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,7 +16,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.TripToGo.TTGBackend.Components.LipaBoundary;
 import com.TripToGo.TTGBackend.DTOs.LocationDTOs.LocationRequestDTO;
@@ -32,7 +28,6 @@ import com.TripToGo.TTGBackend.Services.AuthService;
 import tools.jackson.databind.JsonNode;
 
 @RestController
-@CrossOrigin
 public class LocationController {
     private final LocationService locations;
     private final ReviewService reviews;
@@ -106,10 +101,5 @@ public class LocationController {
             @PathVariable int locationId) {
         auth.requireAdmin(auth.requireUser(authorization));
         locations.delete(locationId);
-    }
-
-    @ExceptionHandler(ResponseStatusException.class)
-    public ProblemDetail handleLocationError(ResponseStatusException exception) {
-        return exception.getBody();
     }
 }

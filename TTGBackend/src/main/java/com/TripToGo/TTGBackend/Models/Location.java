@@ -3,11 +3,9 @@ package com.TripToGo.TTGBackend.Models;
 import java.math.BigDecimal;
 import java.util.Set;
 import java.util.HashSet;
-import java.util.List;
 
 import org.hibernate.annotations.BatchSize;
 
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -16,7 +14,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
-import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
@@ -54,12 +51,6 @@ public class Location {
     @Column(precision = 10, scale = 2)
     private BigDecimal estimatedCostPhp;
 
-    @Column (name = "enjoyment_rating")
-    private float enojymentRating = 0.0f;
-
-    @Column (name = "budget_rating")
-    private float budgetRating = 0.0f;
-
     @ManyToMany 
     @BatchSize(size = 20)
     @JoinTable (
@@ -69,9 +60,6 @@ public class Location {
 
     )
     private Set<Tag> tags = new HashSet<>();
-
-    @OneToMany (mappedBy = "location", cascade = CascadeType.ALL)
-    private List<Review> reviews;
 
     // Getters
     public Integer getLocationID() { return locationId; }
@@ -84,8 +72,6 @@ public class Location {
     public Double getLatitude() { return latitude; }
     public Double getLongitude() { return longitude; }
     public BigDecimal getEstimatedCostPhp() { return estimatedCostPhp; }
-    public float getEnjoymentRating() { return  enojymentRating; }
-    public float getBudgetRating() { return budgetRating; }
     public Set<Tag> getTags() {return tags; }
 
     // Setters

@@ -6,9 +6,6 @@ import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
-import org.springframework.web.bind.annotation.CrossOrigin;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,7 +16,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.TripToGo.TTGBackend.DTOs.ReviewDTOs.ReviewRequestDTO;
 import com.TripToGo.TTGBackend.DTOs.ReviewDTOs.ReviewResponseDTO;
@@ -30,7 +26,6 @@ import com.TripToGo.TTGBackend.Services.ReviewService;
 
 @RestController
 @RequestMapping("/reviews")
-@CrossOrigin 
 public class ReviewController {
     private final ReviewService reviews;
     private final AuthService auth;
@@ -103,10 +98,5 @@ public class ReviewController {
     public ReviewResponseDTO rejectReview(@PathVariable int reviewId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         return reviews.rejectReview(reviewId, auth.requireUser(authorization));
-    }
-
-    @ExceptionHandler(ResponseStatusException.class)
-    public ProblemDetail handleReviewError(ResponseStatusException exception) {
-        return exception.getBody();
     }
 }

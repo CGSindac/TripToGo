@@ -19,11 +19,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.TripToGo.TTGBackend.Components.InputValidation;
 import com.TripToGo.TTGBackend.Models.Location;
 import com.TripToGo.TTGBackend.Models.Tag;
 import com.TripToGo.TTGBackend.Models.Trip;
+import com.TripToGo.TTGBackend.Repositories.LocationRepository;
 import com.TripToGo.TTGBackend.Repositories.TripRepository;
-import com.TripToGo.TTGBackend.Repositories.ReviewRepo.ReviewLocationRepository;
 import com.TripToGo.TTGBackend.Repositories.ReviewRepo.ReviewTagRepository;
 
 @Service
@@ -45,10 +46,10 @@ public class TripService {
     private record Candidate(Location location, long matches) {}
 
     private final TripRepository trips;
-    private final ReviewLocationRepository locations;
+    private final LocationRepository locations;
     private final ReviewTagRepository tags;
 
-    public TripService(TripRepository trips, ReviewLocationRepository locations, ReviewTagRepository tags) {
+    public TripService(TripRepository trips, LocationRepository locations, ReviewTagRepository tags) {
         this.trips = trips;
         this.locations = locations;
         this.tags = tags;
@@ -76,7 +77,7 @@ public class TripService {
         if (start == null && end != null) throw badRequest("Enter a start date before adding an end date.");
         long days = start == null ? 1 : ChronoUnit.DAYS.between(start, end) + 1;
         if (days < 1 || days > MAX_DAYS) throw badRequest("Choose a date range of 1 to 14 days.");
-        BigDecimal budget = LocationService.normalizeCost(plan.budgetPhp());
+        BigDecimal budget = InputValidation.normalizeCost(plan.budgetPhp());
 
         Set<String> codes = plan.tagCodes() == null ? Set.of() : plan.tagCodes();
         if (codes.size() > 10 || codes.stream().anyMatch(code -> code == null || code.isBlank() || code.length() > 4)) {
