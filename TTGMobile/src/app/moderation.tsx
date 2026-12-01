@@ -59,10 +59,10 @@ export default function Moderation() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
-      <Pressable accessibilityRole="button" onPress={() => router.canGoBack() ? router.back() : router.replace('/profile')}>
-        <Text style={styles.link}>‹ My account</Text>
+      <Pressable accessibilityRole="button" onPress={() => router.canGoBack() ? router.back() : router.replace('/admin')}>
+        <Text style={styles.link}>Admin workspace</Text>
       </Pressable>
-      <Text accessibilityRole="header" style={styles.heading}>Place submissions</Text>
+      <Text accessibilityRole="header" style={styles.heading}>Moderation queue</Text>
       {!!feedback && <Text accessibilityLiveRegion="polite" style={styles.body}>{feedback}</Text>}
       {loadError ? <Pressable accessibilityRole="button" onPress={() => loadPage(page)}>
         <Text style={styles.link}>{loadError} Try again</Text>
@@ -77,6 +77,7 @@ export default function Moderation() {
             const locationPending = review.status === 'PENDING_LOCATION';
             return (
               <View key={review.reviewId} style={styles.card}>
+                <Text style={styles.body}>{locationPending ? 'Place proposal' : 'Review awaiting publication'}</Text>
                 <Text style={styles.name}>{review.locationName ?? 'Proposed place'}</Text>
                 {address && <Text style={styles.body}>{formatAddress(address)}</Text>}
                 {proposal?.description && <Text style={styles.body}>{proposal.description}</Text>}
@@ -96,6 +97,8 @@ export default function Moderation() {
                   </View>
                 )}
                 {review.writtenReview && <Text style={styles.body}>{review.writtenReview}</Text>}
+                {review.authorUsername && <Text style={styles.body}>Submitted by {review.authorUsername}</Text>}
+                <Text style={styles.body}>Enjoyment {review.enjoymentRating}/5 · Budget {review.budgetRating}/5</Text>
                 <View style={styles.actions}>
                   <Pressable accessibilityRole="button" disabled={busy !== undefined} style={styles.primary}
                     onPress={() => decide(review, locationPending ? 'location' : 'approval')}>

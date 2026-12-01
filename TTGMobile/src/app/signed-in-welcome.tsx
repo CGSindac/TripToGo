@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Image, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,6 +13,7 @@ export default function SignedInWelcome() {
   const account = useAccount();
 
   if (!account) return null;
+  if (account.admin === true) return <Redirect href="/admin" />;
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={[styles.content, {

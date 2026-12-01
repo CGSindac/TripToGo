@@ -9,11 +9,28 @@ psql -h localhost -U <database-user> -d <database-name> -f schemas/init.sql
 .\mvnw.cmd spring-boot:run
 ```
 
-Users can submit a map pin in **My Reviews → Review a new location**. A signed-in admin can open **My account → Review place submissions** to inspect the pin and approve the place. TripToGo identifies admins through the existing `admins.user_id` membership. Grant it only to an account designated as an administrator.
+Users can submit a map pin in **My Reviews → Review a new location**. Admins can inspect the pin and approve the place from **Admin workspace → Open moderation queue**.
 
 The catalog uses `GET /locations`, `GET /locations/{id}`, and the existing review moderation API. `GET /locations?mapped=true` returns places with coordinates. `GET /locations/boundary` serves the city outline. `GET /locations/nearby?latitude=…&longitude=…&radiusKm=…` returns pinned places within a radius of up to 50 km, nearest first.
 
 The Lipa City boundary comes from the 2020 Philippine municipal dataset by NAMRIA, the Philippine Statistics Authority and OCHA Philippines, distributed through [geoBoundaries](https://www.geoboundaries.org/api/current/gbOpen/PHL/ADM3/) under [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/). TripToGo extracts the Lipa feature and uses it to validate user-selected coordinates.
+
+## Admin sign-in on Railway
+
+1. Point the Expo app at the public HTTPS URL of the Railway backend with `EXPO_PUBLIC_API_URL`. Restart Expo for development or rebuild the deployed frontend with that variable.
+2. Create the designated administrator's account through the TripToGo app connected to Railway.
+3. In the PostgreSQL database used by the Railway backend, run the SQL below with that account's email.
+4. Sign out and back in. The backend sends the account's admin status at sign-in, and the updated app opens **Admin workspace** automatically.
+
+```sql
+INSERT INTO admins (user_id)
+SELECT user_id
+FROM users
+WHERE email = 'admin@example.com' AND active = true
+ON CONFLICT (user_id) DO NOTHING;
+```
+
+Use `SPRING_JPA_HIBERNATE_DDL_AUTO=none` on the Railway backend after applying `schemas/init.sql` so database records, including admin grants, survive redeploys.
 
 ## Trips and tags
 
