@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ProfileButton from '../../components/ProfileButton';
 import { useAccount } from '../../data/auth';
+import { getPlaces } from '../../data/places';
 import { createTrip, createTripTag, getTripTags } from '../../data/trips';
 
 const color = { primary: '#593BFA', ink: '#17133D', muted: '#6B6788', field: '#F8F6FF', border: '#DDD5F5' };
@@ -24,6 +25,84 @@ function validDate(value) {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+function PreferredPlacePicker({ disabled, onSelect }) {
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
+  const [result, setResult] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const query = search.trim();
+
+  useEffect(() => {
+    if (!query) return;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => {
+      getPlaces(query, page, controller.signal, { tripEligible: true }).then((places) => {
+        if (!controller.signal.aborted) setResult(places);
+      }).catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
+    }, 300);
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [query, page, attempt]);
+
+  return (
+    <>
+      <Field label="Preferred place (optional)" value={search} editable={!disabled}
+        onChangeText={(value) => {
+          setSearch(value);
+          if (value.trim() === query) return;
+          setPage(0);
+          setResult(null);
+          setFailed(false);
+        }}
+        maxLength={255} placeholder="Search for a place in Lipa City" />
+      <Text style={styles.body}>Choose a result to make it your first stop.</Text>
+      {query && (
+        <View>
+          {failed && (
+            <Pressable accessibilityRole="button" disabled={disabled} onPress={() => {
+              setFailed(false);
+              setAttempt((value) => value + 1);
+            }}>
+              <Text style={styles.link}>Could not load places. Retry</Text>
+            </Pressable>
+          )}
+          {!failed && !result && <Text style={styles.body}>Searching places…</Text>}
+          {result?.content.length === 0 && <Text style={styles.body}>No places found.</Text>}
+          {result?.content.map((place) => (
+            <Pressable key={place.id} accessibilityRole="button" disabled={disabled}
+              style={styles.placeOption} onPress={() => onSelect(place)}>
+              <Text style={styles.link}>{place.name}</Text>
+              <Text style={styles.body}>{place.address}</Text>
+            </Pressable>
+          ))}
+          {result?.page.totalPages > 1 && (
+            <View style={styles.tags}>
+              {[{ label: 'Previous', offset: -1 }, { label: 'Next', offset: 1 }].map(({ label, offset }) => {
+                const target = page + offset;
+                const unavailable = disabled || target < 0 || target >= result.page.totalPages;
+                return (
+                  <Pressable key={label} accessibilityRole="button" disabled={unavailable}
+                    style={[styles.chip, unavailable && styles.disabled]} onPress={() => {
+                      setResult(null);
+                      setPage(target);
+                    }}>
+                    <Text style={styles.link}>{label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </View>
+      )}
+    </>
+  );
+}
+
 export default function Explore() {
   const account = useAccount();
   return <TripForm key={account?.userID ?? 'guest'} signedIn={!!account} />;
@@ -36,6 +115,7 @@ function TripForm({ signedIn }) {
   const [budget, setBudget] = useState('');
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
+  const [preferredPlace, setPreferredPlace] = useState(null);
   const [tags, setTags] = useState([]);
   const [selected, setSelected] = useState([]);
   const [newTag, setNewTag] = useState('');
@@ -103,6 +183,7 @@ function TripForm({ signedIn }) {
         endDate: endDate || undefined,
         budgetPhp: budgetText ? Number(budgetText) : undefined,
         tagCodes: selected,
+        preferredLocationId: preferredPlace ? Number(preferredPlace.id) : undefined,
       });
       router.navigate('/(tabs)/home');
     } catch (failure) {
@@ -133,6 +214,19 @@ function TripForm({ signedIn }) {
           <Field label="End date (optional)" value={end} onChangeText={setEnd} maxLength={10} placeholder="YYYY-MM-DD" />
         </View>
         <Text style={styles.body}>Leave the dates blank for a one-day plan.</Text>
+
+        {preferredPlace ? (
+          <View style={styles.field}>
+            <Text style={styles.label}>Preferred place (optional)</Text>
+            <View style={styles.placeOption}>
+              <Text style={styles.label}>{preferredPlace.name}</Text>
+              <Text style={styles.body}>{preferredPlace.address}</Text>
+            </View>
+            <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => setPreferredPlace(null)}>
+              <Text style={styles.link}>Remove preferred place</Text>
+            </Pressable>
+          </View>
+        ) : <PreferredPlacePicker disabled={!!busy} onSelect={setPreferredPlace} />}
 
         <Text style={styles.sectionHeading}>Preferences</Text>
         <Text style={styles.body}>Choose up to 10 tags to find matching places.</Text>
@@ -190,6 +284,7 @@ const styles = StyleSheet.create({
   field: { flex: 1, gap: 6, marginTop: 14 },
   label: { fontWeight: '700', color: color.ink },
   input: { minHeight: 46, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: color.border, backgroundColor: color.field, color: color.ink },
+  placeOption: { padding: 12, marginTop: 6, borderRadius: 14, borderWidth: 1, borderColor: color.border, backgroundColor: color.field },
   dateRow: { flexDirection: 'row', gap: 12 },
   sectionHeading: { marginTop: 22, fontSize: 18, fontWeight: '800', color: color.ink },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },

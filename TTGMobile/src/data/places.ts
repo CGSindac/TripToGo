@@ -124,14 +124,17 @@ function toPlaceDetails(location: LocationResponse): PlaceDetails {
   };
 }
 
-export async function getPlaces(query: string, page: number, signal: AbortSignal, options?: { mapped?: boolean }): Promise<Page<PlaceDetails>> {
+type CatalogOptions = { mapped?: boolean; tripEligible?: boolean };
+
+export async function getPlaces(query: string, page: number, signal: AbortSignal, options?: CatalogOptions): Promise<Page<PlaceDetails>> {
   const result = await getLocationPage(query, page, signal, options);
   return { ...result, content: result.content.map(toPlaceDetails) };
 }
 
-export function getLocationPage(query: string, page: number, signal: AbortSignal, options?: { mapped?: boolean }) {
+export function getLocationPage(query: string, page: number, signal: AbortSignal, options?: CatalogOptions) {
   const params = new URLSearchParams({ search: query, page: String(page) });
   if (options?.mapped) params.set('mapped', 'true');
+  if (options?.tripEligible) params.set('tripEligible', 'true');
   return request<Page<LocationResponse>>(
     `/locations?${params.toString()}`, 'Could not load places.', { signal },
   );
