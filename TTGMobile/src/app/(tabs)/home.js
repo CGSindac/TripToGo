@@ -1,3 +1,4 @@
+// src/app/(tabs)/index.js  — Home
 import { useCallback, useEffect, useState } from 'react';
 import {
   Animated, ImageBackground, Image, Modal, Pressable, RefreshControl, ScrollView,
@@ -8,7 +9,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import ProfileButton from '../../components/ProfileButton';
 import { useAccount } from '../../data/auth';
 import { getPlaces, placeDetailsHref, sampleRecommendedPlace } from '../../data/places';
-import { cancelTrip, getCurrentTrip } from '../../data/trips';
+import * as tripsApi from '../../data/trips';
 
 const IMG = {
   logo: require('../../../assets/images/splash-logo.png'),
@@ -45,6 +46,35 @@ const formatRange = (start, end) => {
     month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
   });
   return end && end !== start ? `${format(start)} – ${format(end)}` : format(start);
+};
+
+const getTripId = (trip) => trip?.tripId ?? trip?.id ?? trip?.tripID;
+
+const getTripStops = (trip) => {
+  if (Array.isArray(trip?.stops) && trip.stops.length) return trip.stops;
+  if (Array.isArray(trip?.days)) {
+    return trip.days.flatMap((day) =>
+      (day.places || []).map((place) => ({
+        locationId: place.locationId ?? place.id,
+        visitDay: day.dayNumber,
+        date: day.date,
+        name: place.name,
+        category: place.category,
+        address: place.address,
+        rating: place.rating,
+        estimatedCostPhp: place.costPhp,
+        description: place.description,
+      }))
+    );
+  }
+  return [];
+};
+
+const normalizeTrips = (data) => {
+  if (Array.isArray(data)) return data.filter(Boolean);
+  if (Array.isArray(data?.trips)) return data.trips.filter(Boolean);
+  if (Array.isArray(data?.content)) return data.content.filter(Boolean);
+  return data ? [data] : [];
 };
 
 // ---------- SMALL COMPONENTS ----------
@@ -98,21 +128,22 @@ function PlaceCard({ place, saved, onToggleSave, onPress }) {
 }
 
 function TripCard({ trip, onOpenDetails, onRequestCancel }) {
-  const { stops } = trip;
+  const stops = getTripStops(trip);
   const partial = stops.some((stop) => stop.estimatedCostPhp == null);
+  const totalCost = trip.estimatedCostPhp ?? trip.totalEstimatedCostPhp ?? 0;
 
   return (
     <View style={s.card}>
       <Pressable
         style={s.tripCard}
         accessibilityRole="button"
-        accessibilityLabel={`Open details for ${trip.name || 'Current trip'}`}
+        accessibilityLabel={`Open details for ${trip.name || 'Saved trip'}`}
         onPress={onOpenDetails}
       >
         <Image source={IMG.tripFallback} style={s.tripImg} />
         <View style={{ flex: 1, marginLeft: 14 }}>
           <View style={s.rowBetween}>
-            <Text style={s.cardTitle} numberOfLines={1}>{trip.name}</Text>
+            <Text style={s.cardTitle} numberOfLines={1}>{trip.name || trip.destination || 'Planned Trip'}</Text>
             <View style={s.activeBadge}><Text style={s.activeBadgeText}>ACTIVE</Text></View>
           </View>
           <View style={[s.row, { marginTop: 6 }]}>
@@ -120,7 +151,7 @@ function TripCard({ trip, onOpenDetails, onRequestCancel }) {
             <Text style={s.tripDates}>{formatRange(trip.startDate, trip.endDate)}</Text>
           </View>
           <Text style={s.desc}>
-            {stops.length} {stops.length === 1 ? 'stop' : 'stops'} · ₱{trip.estimatedCostPhp.toLocaleString('en-PH')} {partial ? 'known cost' : 'est. total'}
+            {stops.length} {stops.length === 1 ? 'stop' : 'stops'} · ₱{Number(totalCost).toLocaleString('en-PH')} {partial ? 'known cost' : 'est. total'}
           </Text>
           <Text style={s.retry}>View trip details ›</Text>
         </View>
@@ -134,11 +165,10 @@ function TripCard({ trip, onOpenDetails, onRequestCancel }) {
 
 function TripDetails({ trip, onClose, onSelectPlace, onRequestCancel }) {
   const insets = useSafeAreaInsets();
-
-  const { stops } = trip;
+  const stops = getTripStops(trip);
   const partial = stops.some((stop) => stop.estimatedCostPhp == null);
+  const totalCost = trip.estimatedCostPhp ?? trip.totalEstimatedCostPhp ?? 0;
 
-  // Group stops by visitDay
   const groupedDays = stops.reduce((acc, stop) => {
     const dayNum = stop.visitDay ?? 1;
     if (!acc[dayNum]) acc[dayNum] = [];
@@ -156,7 +186,7 @@ function TripDetails({ trip, onClose, onSelectPlace, onRequestCancel }) {
           <Image source={IMG.tripFallback} style={s.sheetImage} resizeMode="cover" />
           <View style={s.rowBetween}>
             <View style={{ flex: 1, marginRight: 10 }}>
-              <Text style={s.sheetTitle}>{trip.name}</Text>
+              <Text style={s.sheetTitle}>{trip.name || trip.destination || 'Saved Trip'}</Text>
               <View style={[s.row, { marginTop: 6 }]}>
                 <Image source={IMG.calendar} style={s.icon16} />
                 <Text style={s.tripDates}>{formatRange(trip.startDate, trip.endDate)}</Text>
@@ -168,12 +198,12 @@ function TripDetails({ trip, onClose, onSelectPlace, onRequestCancel }) {
           <View style={s.tripMetaBox}>
             <View>
               <Text style={s.metaLabel}>{partial ? 'KNOWN COST' : 'EST. TOTAL'}</Text>
-              <Text style={s.metaValue}>₱{trip.estimatedCostPhp.toLocaleString('en-PH')}</Text>
+              <Text style={s.metaValue}>₱{Number(totalCost).toLocaleString('en-PH')}</Text>
             </View>
             {trip.budgetPhp != null && (
               <View>
                 <Text style={s.metaLabel}>TRIP BUDGET</Text>
-                <Text style={s.metaValue}>₱{trip.budgetPhp.toLocaleString('en-PH')}</Text>
+                <Text style={s.metaValue}>₱{Number(trip.budgetPhp).toLocaleString('en-PH')}</Text>
               </View>
             )}
             <View>
@@ -201,8 +231,9 @@ function TripDetails({ trip, onClose, onSelectPlace, onRequestCancel }) {
                   <View style={{ flex: 1 }}>
                     <Text style={s.stopName}>{stop.name}</Text>
                     <Text style={s.stopMeta}>
+                      {stop.category ? `${stop.category} · ` : ''}
                       {stop.estimatedCostPhp == null ? 'Cost unavailable'
-                        : stop.estimatedCostPhp === 0 ? 'Free' : `₱${stop.estimatedCostPhp.toLocaleString('en-PH')}`}
+                        : stop.estimatedCostPhp === 0 ? 'Free' : `₱${Number(stop.estimatedCostPhp).toLocaleString('en-PH')}`}
                     </Text>
                   </View>
                 </Pressable>
@@ -291,17 +322,24 @@ export default function Home() {
   useFocusEffect(useCallback(() => {
     if (userId == null) return;
     const controller = new AbortController();
-    getCurrentTrip(controller.signal).then((trip) => {
-      if (!controller.signal.aborted) setTripState({ userId, tripAttempt, trip });
+    const fetchTrips = tripsApi.getTrips ?? tripsApi.getCurrentTrips ?? tripsApi.getCurrentTrip;
+
+    fetchTrips(controller.signal).then((data) => {
+      if (!controller.signal.aborted) {
+        setTripState({ userId, tripAttempt, trips: normalizeTrips(data) });
+      }
     }).catch((failure) => {
-      if (!controller.signal.aborted) setTripState({ userId, tripAttempt, error: failure.message });
+      if (!controller.signal.aborted) {
+        setTripState({ userId, tripAttempt, error: failure.message });
+      }
     });
     return () => controller.abort();
   }, [tripAttempt, userId]));
 
-  const currentTrip = userId != null && tripState?.userId === userId && tripState.tripAttempt === tripAttempt
+  const currentTrips = userId != null && tripState?.userId === userId && tripState.tripAttempt === tripAttempt
     ? tripState : null;
-  const refreshTrip = () => setTripAttempt((value) => value + 1);
+  const savedTrips = currentTrips?.trips ?? [];
+  const refreshTrips = () => setTripAttempt((value) => value + 1);
   const tripToCancel = userId != null && cancelTarget?.userId === userId ? cancelTarget.trip : null;
   const tripDetails = userId != null && viewingTrip?.userId === userId ? viewingTrip.trip : null;
 
@@ -315,15 +353,19 @@ export default function Home() {
     if (!cancelling) setCancelTarget(null);
   };
 
-  const handleCancelCurrentTrip = async () => {
+  const handleCancelTrip = async () => {
     if (!tripToCancel || cancelling) return;
 
     setCancelling(true);
     setCancelError('');
     try {
-      await cancelTrip(tripToCancel.tripId);
+      const targetId = getTripId(tripToCancel);
+      await tripsApi.cancelTrip(targetId);
+      setTripState((prev) => prev
+        ? { ...prev, trips: (prev.trips || []).filter((t) => getTripId(t) !== targetId) }
+        : prev);
       setCancelTarget(null);
-      refreshTrip();
+      refreshTrips();
     } catch (failure) {
       setCancelError(failure.message || 'Could not cancel this trip.');
     } finally {
@@ -359,7 +401,7 @@ export default function Home() {
         contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 120 + insets.bottom }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={userId != null && tripAttempt > 0 && !currentTrip} onRefresh={refreshTrip}
+        refreshControl={<RefreshControl refreshing={userId != null && tripAttempt > 0 && !currentTrips} onRefresh={refreshTrips}
           tintColor={C.primary} colors={[C.primary]} />}
       >
         {/* Header */}
@@ -445,26 +487,38 @@ export default function Home() {
                 onPress={() => router.navigate(placeDetailsHref(sampleRecommendedPlace.id, 'home'))} />
             </View>
 
-            {/* Current trip */}
-            <Text style={s.sectionTitle}>Current trip</Text>
+            {/* Current trips */}
+            <View style={s.sectionHeaderRow}>
+              <Text style={s.sectionTitleInline}>
+                Current trips{savedTrips.length ? ` (${savedTrips.length})` : ''}
+              </Text>
+              <Pressable accessibilityRole="link" onPress={() => router.navigate('/(tabs)/explore')}>
+                <Text style={s.planLink}>+ Plan trip</Text>
+              </Pressable>
+            </View>
+
             <View style={s.sectionBody}>
-              {userId != null && !currentTrip ? (
+              {userId != null && !currentTrips ? (
                 <TripSkeleton />
-              ) : currentTrip?.error ? (
+              ) : currentTrips?.error ? (
                 <View style={s.errorBox}>
-                  <Text style={s.errorText}>{currentTrip.error}</Text>
-                  <Pressable accessibilityRole="button" onPress={refreshTrip}><Text style={s.retry}>Retry</Text></Pressable>
+                  <Text style={s.errorText}>{currentTrips.error}</Text>
+                  <Pressable accessibilityRole="button" onPress={refreshTrips}><Text style={s.retry}>Retry</Text></Pressable>
                 </View>
-              ) : currentTrip?.trip ? (
-                <TripCard
-                  key={currentTrip.trip.tripId}
-                  trip={currentTrip.trip}
-                  onOpenDetails={() => setViewingTrip({ userId, trip: currentTrip.trip })}
-                  onRequestCancel={() => requestCancel(currentTrip.trip)}
-                />
+              ) : savedTrips.length > 0 ? (
+                <View style={s.tripsList}>
+                  {savedTrips.map((trip, index) => (
+                    <TripCard
+                      key={getTripId(trip) ?? `${trip.name}-${index}`}
+                      trip={trip}
+                      onOpenDetails={() => setViewingTrip({ userId, trip })}
+                      onRequestCancel={() => requestCancel(trip)}
+                    />
+                  ))}
+                </View>
               ) : (
                 <Pressable accessibilityRole="link" onPress={() => router.navigate('/(tabs)/explore')}>
-                  <EmptyCard title="No trip planned" text="Create a trip in Explore" />
+                  <EmptyCard title="No trips planned" text="Create and approve a trip in Explore" />
                 </Pressable>
               )}
             </View>
@@ -479,14 +533,14 @@ export default function Home() {
             <Pressable style={StyleSheet.absoluteFill} onPress={closeCancellation} disabled={cancelling}
               accessibilityRole="button" accessibilityLabel="Close cancellation" />
             <View style={s.confirmModal}>
-              <Text style={s.sheetTitle}>Cancel current trip?</Text>
-              <Text style={s.desc}>{tripToCancel.name} will be removed from Home.</Text>
+              <Text style={s.sheetTitle}>Cancel this trip?</Text>
+              <Text style={s.desc}>{tripToCancel.name || 'This trip'} will be removed from your saved trips.</Text>
               {!!cancelError && <Text accessibilityRole="alert" style={s.cancelErrorText}>{cancelError}</Text>}
               <View style={s.confirmActions}>
                 <Pressable accessibilityRole="button" disabled={cancelling} style={s.keepBtn} onPress={closeCancellation}>
                   <Text style={s.keepBtnText}>Keep Trip</Text>
                 </Pressable>
-                <Pressable accessibilityRole="button" disabled={cancelling} style={s.confirmCancelBtn} onPress={handleCancelCurrentTrip}>
+                <Pressable accessibilityRole="button" disabled={cancelling} style={s.confirmCancelBtn} onPress={handleCancelTrip}>
                   <Text style={s.confirmCancelText}>{cancelling ? 'Cancelling…' : 'Yes, Cancel'}</Text>
                 </Pressable>
               </View>
@@ -524,7 +578,14 @@ const s = StyleSheet.create({
   searchInput: { flex: 1, marginLeft: 0, fontSize: 14, color: C.ink },
   filterBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
   sectionTitle: { fontSize: 18, fontWeight: '800', color: C.ink, marginTop: 28, marginHorizontal: 24 },
+  sectionHeaderRow: {
+    flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between',
+    marginTop: 28, marginHorizontal: 24,
+  },
+  sectionTitleInline: { fontSize: 18, fontWeight: '800', color: C.ink },
+  planLink: { color: C.primary, fontWeight: '800', fontSize: 13 },
   sectionBody: { marginTop: 12, paddingHorizontal: 24 },
+  tripsList: { gap: 12 },
   card: { backgroundColor: '#FFF', borderRadius: 24, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
   placeImg: { width: '100%', height: 104 },
   heartBtn: {
@@ -539,8 +600,10 @@ const s = StyleSheet.create({
   tripCard: { flexDirection: 'row', alignItems: 'center', padding: 12 },
   tripImg: { width: 88, height: 88, borderRadius: 18, overflow: 'hidden' },
   tripDates: { marginLeft: 6, fontSize: 13, fontWeight: '600', color: C.primary },
-  tripCancelAction: { alignItems: 'flex-end', justifyContent: 'center', minHeight: 44, paddingHorizontal: 16,
-    borderTopWidth: 1, borderTopColor: C.border },
+  tripCancelAction: {
+    alignItems: 'flex-end', justifyContent: 'center', minHeight: 44, paddingHorizontal: 16,
+    borderTopWidth: 1, borderTopColor: C.border,
+  },
   activeBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, backgroundColor: C.greenSoft },
   activeBadgeText: { fontSize: 10, fontWeight: '800', color: C.green },
   cancelLink: { color: C.error, fontWeight: '800', fontSize: 13 },

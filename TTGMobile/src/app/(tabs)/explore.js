@@ -1,11 +1,10 @@
-import * as tripsApi from '../../data/trips';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Image, ImageBackground, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ProfileButton from '../../components/ProfileButton';
 import { useAccount } from '../../data/auth';
-import { cancelTrip, createTrip, getTripTags } from '../../data/trips';
+import { cancelTrip, createTrip, getCurrentTrip, getTripTags } from '../../data/trips';
 
 const color = {
   primary: '#593BFA', ink: '#17133D', muted: '#6B6788', field: '#F8F6FF', border: '#E4DDF8',
@@ -263,10 +262,6 @@ function DateRangeCalendar({
 
 // ---------------------------------------------------------------------------
 // Deterministic trip plan builder
-// - Strictly aligns with selected tags
-// - 1 minimum to 3 realistic stops maximum per day
-// - At most 1 place per category per day (no double restaurants/cafés)
-// - Stays within dailyBudget (totalBudget / days)
 // ---------------------------------------------------------------------------
 function getMatchedTags(place, prefs) {
   const wanted = [...(prefs.tagNames || []), ...(prefs.tagCodes || [])];
@@ -321,7 +316,6 @@ function buildTripPlan(placesPool, prefs) {
       a.id - b.id
     ));
 
-  // Strictly prioritize tag-aligned places when tags are selected.
   const alignedPool = hasTagFilter
     ? scoredAll.filter((place) => place.matchedTags.length > 0)
     : scoredAll;
@@ -335,7 +329,6 @@ function buildTripPlan(placesPool, prefs) {
     const usedCategoriesToday = new Set();
     let remainingBudget = dailyBudget;
 
-    // Pick realistic 1..3 stops per day, never repeating a category within the same day.
     const pickCandidates = (allowReuseAcrossDays) => activePool.filter((place) => {
       const cat = normalizeTag(place.category);
       if (usedToday.has(place.id)) return false;
@@ -361,7 +354,6 @@ function buildTripPlan(placesPool, prefs) {
       if (dayPlaces.length >= MIN_PLACES_PER_DAY) break;
     }
 
-    // Guarantee at least 1 aligned place if the daily budget is lower than every option.
     if (dayPlaces.length === 0 && activePool.length > 0) {
       const fallback = [...activePool].sort((a, b) => (
         a.costPhp - b.costPhp ||
@@ -372,7 +364,6 @@ function buildTripPlan(placesPool, prefs) {
       usedAcrossTrip.add(fallback.id);
     }
 
-    // Order stops naturally through the day: Café -> Attraction -> Restaurant -> Shops.
     dayPlaces.sort((a, b) => (CATEGORY_ORDER[a.category] ?? 9) - (CATEGORY_ORDER[b.category] ?? 9));
 
     const totalCostPhp = roundPeso(dayPlaces.reduce((sum, p) => sum + (Number(p.costPhp) || 0), 0));
@@ -620,8 +611,11 @@ function TripPlanner({ signedIn }) {
   const [plan, setPlan] = useState(null);
   const [used, setUsed] = useState(null);
   const [open, setOpen] = useState(null);
+  const [tripName, setTripName] = useState('');
+  const [nameError, setNameError] = useState('');
   const [approvedTrip, setApprovedTrip] = useState(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelError, setCancelError] = useState('');
 
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -710,6 +704,8 @@ function TripPlanner({ signedIn }) {
 
     setUsed(prefs);
     setApprovedTrip(null);
+    setTripName('');
+    setNameError('');
     setActiveDay(0);
     setStatus('loading');
     toTop();
@@ -731,6 +727,12 @@ function TripPlanner({ signedIn }) {
     if (!signedIn) { signIn(); return; }
     if (!used || !plan) return;
 
+    const cleanName = tripName.trim();
+    if (!cleanName) {
+      setNameError('Please enter a trip name before approving.');
+      return;
+    }
+
     const stops = plan.days.flatMap((day) =>
       day.places.map((place) => ({
         locationId: place.id,
@@ -745,11 +747,12 @@ function TripPlanner({ signedIn }) {
       }))
     );
 
+    setNameError('');
     setBusy('trip');
     setError('');
     try {
-      const created = await tripsApi.createTrip({
-        name: `${plan.destination} (${plan.daysCount}-Day Trip)`,
+      const created = await createTrip({
+        name: cleanName,
         destination: plan.destination,
         startDate: plan.startDate,
         endDate: plan.endDate,
@@ -765,7 +768,7 @@ function TripPlanner({ signedIn }) {
         stops,
         status: 'active',
       });
-      setApprovedTrip(created || { ...plan, stops, status: 'active' });
+      setApprovedTrip(created || { ...plan, name: cleanName, stops, status: 'active' });
     } catch (failure) {
       setError(failure.message || 'Could not approve this trip.');
     } finally {
@@ -778,10 +781,15 @@ function TripPlanner({ signedIn }) {
     setBusy('cancel');
     setCancelError('');
     try {
-      if (typeof tripsApi.cancelTrip !== 'function') {
-        throw new Error('cancelTrip is not exported from src/data/trips.js yet.');
+      let tripId = approvedTrip.tripId ?? approvedTrip.id ?? approvedTrip.tripID;
+      if (tripId == null) {
+        const current = await getCurrentTrip();
+        tripId = current?.tripId ?? current?.id;
       }
-      await tripsApi.cancelTrip(approvedTrip.tripId ?? approvedTrip.id ?? approvedTrip.tripID);
+      if (tripId == null) {
+        throw new Error('Could not find the active trip ID to cancel.');
+      }
+      await cancelTrip(tripId);
       setApprovedTrip(null);
       setConfirmCancel(false);
     } catch (failure) {
@@ -808,8 +816,11 @@ function TripPlanner({ signedIn }) {
     setActiveDay(0);
     setPlan(null);
     setUsed(null);
+    setTripName('');
+    setNameError('');
     setApprovedTrip(null);
     setConfirmCancel(false);
+    setCancelError('');
     edit();
   };
 
@@ -1043,7 +1054,7 @@ function TripPlanner({ signedIn }) {
                     </View>
                   </View>
 
-                  {/* PLACES FOR ACTIVE DAY (1 min – 3 max, distinct categories) */}
+                  {/* PLACES FOR ACTIVE DAY */}
                   <PickCard
                     place={currentDayPlan.places[0]}
                     stopLabel="STOP 1 · TOP PICK"
@@ -1059,33 +1070,54 @@ function TripPlanner({ signedIn }) {
                     />
                   ))}
 
-                  {/* APPROVE / CANCEL TRIP */}
+                  {/* TRIP NAME + APPROVE / CANCEL TRIP */}
                   {!approvedTrip ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={!!busy}
-                      style={[styles.approveBtn, !!busy && styles.dim]}
-                      onPress={approveTrip}
-                    >
-                      <Text style={styles.approveBtnText}>
-                        {busy === 'trip'
-                          ? 'Approving trip…'
-                          : signedIn
-                            ? 'Approve & Start This Trip'
-                            : 'Log in to Approve This Trip'}
-                      </Text>
-                    </Pressable>
+                    <View style={styles.approveCard}>
+                      <View style={styles.headingRow}>
+                        <Text style={styles.heading}>Name your trip</Text>
+                        <Text style={styles.note}>required</Text>
+                      </View>
+                      <TextInput
+                        accessibilityLabel="Trip name"
+                        value={tripName}
+                        onChangeText={(v) => {
+                          setTripName(v);
+                          if (nameError) setNameError('');
+                        }}
+                        maxLength={60}
+                        placeholder="e.g. Lipa Weekend Getaway"
+                        placeholderTextColor="#A7A0C3"
+                        style={[styles.tripNameInput, !!nameError && styles.tripNameInputError]}
+                      />
+                      {!!nameError && <Text accessibilityRole="alert" style={styles.error}>{nameError}</Text>}
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={!!busy}
+                        style={[styles.approveBtn, !!busy && styles.dim]}
+                        onPress={approveTrip}
+                      >
+                        <Text style={styles.approveBtnText}>
+                          {busy === 'trip'
+                            ? 'Approving trip…'
+                            : signedIn
+                              ? 'Approve & Start This Trip'
+                              : 'Log in to Approve This Trip'}
+                        </Text>
+                      </Pressable>
+                    </View>
                   ) : (
                     <View style={styles.approvedBox}>
-                      <Text style={styles.approvedTitle}>Trip approved! Now in your Current Trip.</Text>
+                      <Text style={styles.approvedTitle}>
+                        “{approvedTrip.name || tripName.trim()}” approved!
+                      </Text>
                       <Text style={styles.approvedSub}>
-                        View your active itinerary on Home, or cancel it anytime.
+                        Your trip is now active in Current Trip on Home, or you can cancel it anytime.
                       </Text>
                       <View style={styles.approvedActions}>
                         <Pressable
                           accessibilityRole="button"
                           style={styles.viewHomeBtn}
-                          onPress={() => router.push('/home')}
+                          onPress={() => router.navigate('/(tabs)')}
                         >
                           <Text style={styles.viewHomeText}>Go to Home</Text>
                         </Pressable>
@@ -1093,7 +1125,10 @@ function TripPlanner({ signedIn }) {
                           accessibilityRole="button"
                           disabled={!!busy}
                           style={styles.cancelTripBtn}
-                          onPress={() => setConfirmCancel(true)}
+                          onPress={() => {
+                            setCancelError('');
+                            setConfirmCancel(true);
+                          }}
                         >
                           <Text style={styles.cancelTripText}>Cancel Trip</Text>
                         </Pressable>
@@ -1122,16 +1157,17 @@ function TripPlanner({ signedIn }) {
       />
 
       {/* CANCEL CONFIRMATION MODAL */}
-      <Modal visible={confirmCancel} transparent animationType="fade" onRequestClose={() => setConfirmCancel(false)}>
+      <Modal visible={confirmCancel} transparent animationType="fade" onRequestClose={() => !busy && setConfirmCancel(false)}>
         <View style={styles.calendarBackdrop}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setConfirmCancel(false)} />
+          <Pressable style={StyleSheet.absoluteFill} disabled={!!busy} onPress={() => setConfirmCancel(false)} />
           <View style={styles.confirmModal}>
             <Text style={styles.sheetTitle}>Cancel this trip?</Text>
             <Text style={styles.confirmBody}>
               This will remove your current active trip from Home. You can plan a new one anytime.
             </Text>
+            {!!cancelError && <Text accessibilityRole="alert" style={styles.error}>{cancelError}</Text>}
             <View style={styles.confirmActions}>
-              <Pressable style={styles.keepBtn} onPress={() => setConfirmCancel(false)}>
+              <Pressable disabled={!!busy} style={styles.keepBtn} onPress={() => setConfirmCancel(false)}>
                 <Text style={styles.keepBtnText}>Keep Trip</Text>
               </Pressable>
               <Pressable disabled={!!busy} style={styles.confirmCancelBtn} onPress={handleCancelTrip}>
@@ -1238,7 +1274,14 @@ const styles = StyleSheet.create({
   save: { marginTop: 4, minHeight: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: color.soft },
   saveText: { color: color.primary, fontSize: 15, fontWeight: '800' },
 
-  approveBtn: { marginTop: 6, minHeight: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: color.primary },
+  approveCard: { marginTop: 6, gap: 10 },
+  tripNameInput: {
+    minHeight: 52, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1.5,
+    borderColor: color.border, backgroundColor: color.field, color: color.ink, fontSize: 15.5, fontWeight: '700',
+  },
+  tripNameInputError: { borderColor: color.error },
+
+  approveBtn: { marginTop: 2, minHeight: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: color.primary },
   approveBtnText: { color: '#FFF', fontSize: 16, fontWeight: '800' },
   approvedBox: { marginTop: 6, padding: 18, borderRadius: 24, backgroundColor: color.greenSoft, gap: 8 },
   approvedTitle: { color: color.green, fontSize: 16, fontWeight: '800' },
