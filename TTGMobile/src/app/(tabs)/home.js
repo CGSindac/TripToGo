@@ -12,7 +12,7 @@ import { placeDetailsHref, sampleRecommendedPlace } from '../../data/places';
 import { getCurrentTrip } from '../../data/trips';
 
 // ---------- CONFIG ----------
-const API_URL = 'http://10.0.2.2:8080'; // Android emulator -> your Mac
+const API_URL = 'http://10.0.2.2:8080';
 const USE_SAMPLE_DATA = true; // set to false once your backend has GET /api/search
 
 const IMG = {
