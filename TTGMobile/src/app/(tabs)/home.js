@@ -1,7 +1,7 @@
 // src/app/(tabs)/index.js  — Home
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Animated, ImageBackground, Image, Modal, Pressable, RefreshControl, ScrollView,
+  Animated, AppState, ImageBackground, Image, Modal, Pressable, RefreshControl, ScrollView,
   StyleSheet, Text, TextInput, View, Keyboard,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import ProfileButton from '../../components/ProfileButton';
 import { useAccount } from '../../data/auth';
 import { getPlaces, placeDetailsHref, sampleRecommendedPlace } from '../../data/places';
-import * as tripsApi from '../../data/trips';
+import { cancelTrip, getTrips } from '../../data/trips';
 
 const IMG = {
   logo: require('../../../assets/images/splash-logo.png'),
@@ -50,6 +50,19 @@ const formatRange = (start, end) => {
 
 const getTripId = (trip) => trip?.tripId ?? trip?.id ?? trip?.tripID;
 
+const localDateKey = (date) => {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+};
+
+const getTripStatus = (trip, today) => {
+  if (!trip.startDate) return 'FLEXIBLE DATES';
+  if (trip.startDate > today) return 'UPCOMING TRIP';
+  if ((trip.endDate ?? trip.startDate) >= today) return 'CURRENT TRIP';
+  return null;
+};
+
 const getTripStops = (trip) => {
   if (Array.isArray(trip?.stops) && trip.stops.length) return trip.stops;
   if (Array.isArray(trip?.days)) {
@@ -68,13 +81,6 @@ const getTripStops = (trip) => {
     );
   }
   return [];
-};
-
-const normalizeTrips = (data) => {
-  if (Array.isArray(data)) return data.filter(Boolean);
-  if (Array.isArray(data?.trips)) return data.trips.filter(Boolean);
-  if (Array.isArray(data?.content)) return data.content.filter(Boolean);
-  return data ? [data] : [];
 };
 
 // ---------- SMALL COMPONENTS ----------
@@ -127,7 +133,17 @@ function PlaceCard({ place, saved, onToggleSave, onPress }) {
   );
 }
 
-function TripCard({ trip, onOpenDetails, onRequestCancel }) {
+function TripStatusBadge({ status }) {
+  if (!status) return null;
+  const current = status === 'CURRENT TRIP';
+  return (
+    <View style={[s.tripBadge, current && s.currentTripBadge]}>
+      <Text style={[s.tripBadgeText, current && s.currentTripBadgeText]}>{status}</Text>
+    </View>
+  );
+}
+
+function TripCard({ trip, status, onOpenDetails, onRequestCancel }) {
   const stops = getTripStops(trip);
   const partial = stops.some((stop) => stop.estimatedCostPhp == null);
   const totalCost = trip.estimatedCostPhp ?? trip.totalEstimatedCostPhp ?? 0;
@@ -144,7 +160,7 @@ function TripCard({ trip, onOpenDetails, onRequestCancel }) {
         <View style={{ flex: 1, marginLeft: 14 }}>
           <View style={s.rowBetween}>
             <Text style={s.cardTitle} numberOfLines={1}>{trip.name || trip.destination || 'Planned Trip'}</Text>
-            <View style={s.activeBadge}><Text style={s.activeBadgeText}>ACTIVE</Text></View>
+            <TripStatusBadge status={status} />
           </View>
           <View style={[s.row, { marginTop: 6 }]}>
             <Image source={IMG.calendar} style={s.icon16} />
@@ -163,7 +179,7 @@ function TripCard({ trip, onOpenDetails, onRequestCancel }) {
   );
 }
 
-function TripDetails({ trip, onClose, onSelectPlace, onRequestCancel }) {
+function TripDetails({ trip, status, onClose, onSelectPlace, onRequestCancel }) {
   const insets = useSafeAreaInsets();
   const stops = getTripStops(trip);
   const partial = stops.some((stop) => stop.estimatedCostPhp == null);
@@ -192,7 +208,7 @@ function TripDetails({ trip, onClose, onSelectPlace, onRequestCancel }) {
                 <Text style={s.tripDates}>{formatRange(trip.startDate, trip.endDate)}</Text>
               </View>
             </View>
-            <View style={s.activeBadge}><Text style={s.activeBadgeText}>ACTIVE</Text></View>
+            <TripStatusBadge status={status} />
           </View>
 
           <View style={s.tripMetaBox}>
@@ -311,6 +327,7 @@ export default function Home() {
   const [saved, setSaved] = useState(false);
   const account = useAccount();
   const userId = account?.userID;
+  const [today, setToday] = useState(() => localDateKey(new Date()));
   const [tripState, setTripState] = useState(null);
   const [tripAttempt, setTripAttempt] = useState(0);
 
@@ -320,13 +337,30 @@ export default function Home() {
   const [cancelError, setCancelError] = useState('');
 
   useFocusEffect(useCallback(() => {
+    let timer;
+    const updateDay = () => {
+      clearTimeout(timer);
+      const now = new Date();
+      setToday(localDateKey(now));
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = setTimeout(updateDay, midnight.getTime() - now.getTime());
+    };
+    updateDay();
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') updateDay();
+    });
+    return () => {
+      clearTimeout(timer);
+      appState.remove();
+    };
+  }, []));
+
+  useFocusEffect(useCallback(() => {
     if (userId == null) return;
     const controller = new AbortController();
-    const fetchTrips = tripsApi.getTrips ?? tripsApi.getCurrentTrips ?? tripsApi.getCurrentTrip;
-
-    fetchTrips(controller.signal).then((data) => {
+    getTrips(controller.signal).then((trips) => {
       if (!controller.signal.aborted) {
-        setTripState({ userId, tripAttempt, trips: normalizeTrips(data) });
+        setTripState({ userId, tripAttempt, trips });
       }
     }).catch((failure) => {
       if (!controller.signal.aborted) {
@@ -336,9 +370,12 @@ export default function Home() {
     return () => controller.abort();
   }, [tripAttempt, userId]));
 
-  const currentTrips = userId != null && tripState?.userId === userId && tripState.tripAttempt === tripAttempt
+  const loadedTrips = userId != null && tripState?.userId === userId && tripState.tripAttempt === tripAttempt
     ? tripState : null;
-  const savedTrips = currentTrips?.trips ?? [];
+  const plannedTrips = (loadedTrips?.trips ?? [])
+    .map((trip) => ({ trip, status: getTripStatus(trip, today) }))
+    .filter(({ status }) => status !== null)
+    .sort((a, b) => (a.trip.startDate ?? '9999-12-31').localeCompare(b.trip.startDate ?? '9999-12-31'));
   const refreshTrips = () => setTripAttempt((value) => value + 1);
   const tripToCancel = userId != null && cancelTarget?.userId === userId ? cancelTarget.trip : null;
   const tripDetails = userId != null && viewingTrip?.userId === userId ? viewingTrip.trip : null;
@@ -360,7 +397,7 @@ export default function Home() {
     setCancelError('');
     try {
       const targetId = getTripId(tripToCancel);
-      await tripsApi.cancelTrip(targetId);
+      await cancelTrip(targetId);
       setTripState((prev) => prev
         ? { ...prev, trips: (prev.trips || []).filter((t) => getTripId(t) !== targetId) }
         : prev);
@@ -401,7 +438,7 @@ export default function Home() {
         contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 120 + insets.bottom }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={userId != null && tripAttempt > 0 && !currentTrips} onRefresh={refreshTrips}
+        refreshControl={<RefreshControl refreshing={userId != null && tripAttempt > 0 && !loadedTrips} onRefresh={refreshTrips}
           tintColor={C.primary} colors={[C.primary]} />}
       >
         {/* Header */}
@@ -487,30 +524,28 @@ export default function Home() {
                 onPress={() => router.navigate(placeDetailsHref(sampleRecommendedPlace.id, 'home'))} />
             </View>
 
-            {/* Current trips */}
             <View style={s.sectionHeaderRow}>
-              <Text style={s.sectionTitleInline}>
-                Current trips{savedTrips.length ? ` (${savedTrips.length})` : ''}
-              </Text>
+              <Text accessibilityRole="header" style={s.sectionTitleInline}>Your planned Trips:</Text>
               <Pressable accessibilityRole="link" onPress={() => router.navigate('/(tabs)/explore')}>
                 <Text style={s.planLink}>+ Plan trip</Text>
               </Pressable>
             </View>
 
             <View style={s.sectionBody}>
-              {userId != null && !currentTrips ? (
+              {userId != null && !loadedTrips ? (
                 <TripSkeleton />
-              ) : currentTrips?.error ? (
+              ) : loadedTrips?.error ? (
                 <View style={s.errorBox}>
-                  <Text style={s.errorText}>{currentTrips.error}</Text>
+                  <Text style={s.errorText}>{loadedTrips.error}</Text>
                   <Pressable accessibilityRole="button" onPress={refreshTrips}><Text style={s.retry}>Retry</Text></Pressable>
                 </View>
-              ) : savedTrips.length > 0 ? (
+              ) : plannedTrips.length > 0 ? (
                 <View style={s.tripsList}>
-                  {savedTrips.map((trip, index) => (
+                  {plannedTrips.map(({ trip, status }) => (
                     <TripCard
-                      key={getTripId(trip) ?? `${trip.name}-${index}`}
+                      key={getTripId(trip)}
                       trip={trip}
+                      status={status}
                       onOpenDetails={() => setViewingTrip({ userId, trip })}
                       onRequestCancel={() => requestCancel(trip)}
                     />
@@ -549,6 +584,7 @@ export default function Home() {
         ) : tripDetails && (
           <TripDetails
             trip={tripDetails}
+            status={getTripStatus(tripDetails, today)}
             onClose={() => setViewingTrip(null)}
             onSelectPlace={(id) => router.navigate(placeDetailsHref(id, 'home'))}
             onRequestCancel={() => requestCancel(tripDetails)}
@@ -604,8 +640,10 @@ const s = StyleSheet.create({
     alignItems: 'flex-end', justifyContent: 'center', minHeight: 44, paddingHorizontal: 16,
     borderTopWidth: 1, borderTopColor: C.border,
   },
-  activeBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, backgroundColor: C.greenSoft },
-  activeBadgeText: { fontSize: 10, fontWeight: '800', color: C.green },
+  tripBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, backgroundColor: C.soft },
+  tripBadgeText: { fontSize: 10, fontWeight: '800', color: C.primary },
+  currentTripBadge: { backgroundColor: C.greenSoft },
+  currentTripBadgeText: { color: C.green },
   cancelLink: { color: C.error, fontWeight: '800', fontSize: 13 },
   emptyCard: { padding: 20 },
   emptyTitle: { fontSize: 15, fontWeight: '800', color: C.ink },
