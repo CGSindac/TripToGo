@@ -59,13 +59,21 @@ public class TripService {
 
     @Transactional(readOnly = true)
     public Optional<SavedTrip> current(int userId) {
-        return trips.findFirstByUserIdOrderByTripIdDesc(userId).map(SavedTrip::from);
+        return trips.findFirstByUserIdAndCancelledAtIsNullOrderByTripIdDesc(userId).map(SavedTrip::from);
     }
 
     @Transactional(readOnly = true)
     public Page<SavedTrip> saved(int userId, int page) {
         if (page < 0) throw badRequest("Page must be zero or greater.");
-        return trips.findByUserIdOrderByTripIdDesc(userId, PageRequest.of(page, 20)).map(SavedTrip::from);
+        return trips.findByUserIdAndCancelledAtIsNullOrderByTripIdDesc(userId, PageRequest.of(page, 20))
+                .map(SavedTrip::from);
+    }
+
+    @Transactional
+    public void cancel(int userId, int tripId) {
+        if (trips.cancel(tripId, userId, Instant.now()) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Trip not found.");
+        }
     }
 
     @Transactional

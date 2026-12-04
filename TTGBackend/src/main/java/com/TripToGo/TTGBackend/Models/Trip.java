@@ -36,6 +36,7 @@ public class Trip {
     private BigDecimal budgetPhp;
     private BigDecimal estimatedCostPhp;
     private Instant createdAt;
+    private Instant cancelledAt;
 
     @ElementCollection
     @CollectionTable(name = "trip_tags", joinColumns = @JoinColumn(name = "trip_id"))

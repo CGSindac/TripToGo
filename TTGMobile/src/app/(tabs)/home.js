@@ -8,6 +8,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import ProfileButton from '../../components/ProfileButton';
 import { useAccount } from '../../data/auth';
 import { placeDetailsHref, sampleRecommendedPlace } from '../../data/places';
+import { cancelTrip, getCurrentTrip } from '../../data/trips';
 import * as tripsApi from '../../data/trips';
 
 // ---------- CONFIG ----------
@@ -147,6 +148,24 @@ function PlaceCard({ place, saved, onToggleSave, onPress }) {
   );
 }
 
+function TripCard({ trip, onSelectPlace, onCancelled }) {
+  const [expanded, setExpanded] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+  const partial = trip.stops.some((stop) => stop.estimatedCostPhp == null);
+
+  async function handleCancel() {
+    setCancelling(true);
+    setCancelError('');
+    try {
+      await cancelTrip(trip.tripId);
+      onCancelled();
+    } catch (failure) {
+      setCancelError(failure.message);
+      setCancelling(false);
+    }
+  }
 function TripCard({ trip, onOpenDetails, onRequestCancel }) {
   const stops = getTripStops(trip);
   const partial = stops.some((stop) => stop.estimatedCostPhp == null);
@@ -181,6 +200,31 @@ function TripCard({ trip, onOpenDetails, onRequestCancel }) {
           </View>
         </View>
       </Pressable>
+      {expanded && <View style={s.tripStops}>
+        {trip.stops.map((stop) => (
+          <Pressable key={stop.locationId} accessibilityRole="link" onPress={() => onSelectPlace(stop.locationId)}>
+            <Text style={s.retry}>Day {stop.visitDay} · {stop.name}</Text>
+          </Pressable>
+        ))}
+      </View>}
+      <View style={s.tripActions}>
+        {cancelError ? <Text accessibilityRole="alert" style={s.tripCancelText}>{cancelError}</Text> : null}
+        {confirmCancel ? (
+          <View style={s.tripConfirmActions}>
+            <Pressable accessibilityRole="button" disabled={cancelling} style={s.tripAction}
+              onPress={() => { setConfirmCancel(false); setCancelError(''); }}>
+              <Text style={s.retry}>Keep trip</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" disabled={cancelling} style={s.tripAction} onPress={handleCancel}>
+              <Text style={s.tripCancelText}>{cancelling ? 'Cancelling…' : 'Confirm cancellation'}</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <Pressable accessibilityRole="button" style={s.tripAction} onPress={() => setConfirmCancel(true)}>
+            <Text style={s.tripCancelText}>Cancel trip</Text>
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }
@@ -555,6 +599,19 @@ export default function Home() {
             </View>
           </View>
         </View>
+      ) : currentTrip?.trip ? (
+        <TripCard key={currentTrip.trip.tripId} trip={currentTrip.trip}
+          onCancelled={refreshTrip}
+          onSelectPlace={(id) => router.navigate(placeDetailsHref(id, 'home'))} />
+      ) : (
+        <Pressable accessibilityRole="link" onPress={() => router.navigate('/(tabs)/explore')}>
+          <EmptyCard title="No trip planned" text="Create a trip in Explore" />
+        </Pressable>
+      )}
+    </View>
+  </>
+)}
+    </ScrollView>
       </Modal>
     </>
   );
@@ -594,6 +651,11 @@ const s = StyleSheet.create({
   tripCard: { flexDirection: 'row', alignItems: 'center', padding: 12 },
   tripImg: { width: 88, height: 88, borderRadius: 18, overflow: 'hidden' },
   tripDates: { marginLeft: 6, fontSize: 13, fontWeight: '600', color: C.primary },
+  tripStops: { paddingHorizontal: 16, paddingBottom: 14, gap: 12 },
+  tripActions: { paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: C.border },
+  tripConfirmActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
+  tripAction: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: 44 },
+  tripCancelText: { color: C.error, fontSize: 13, fontWeight: '800' },
   tripActionsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
   activeBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, backgroundColor: C.greenSoft },
   activeBadgeText: { fontSize: 10, fontWeight: '800', color: C.green },
