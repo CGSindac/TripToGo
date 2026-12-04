@@ -272,9 +272,9 @@ export default function Signup() {
         <Header stepNumber={1} onBack={goBackFromDetails} />
 
         <Text style={[styles.heading, { marginTop: 28 }]} accessibilityRole="header">
-          Create your{'\n'}account
+          Create your account
         </Text>
-        <Text style={[styles.subtitle, { maxWidth: 270 }]}>Start planning trips in just a few minutes.</Text>
+        <Text style={[styles.subtitle, { maxWidth: 270 }]}>Discover Lipa City and save your trip plans.</Text>
 
         <View style={styles.form}>
           <View style={styles.field}>
