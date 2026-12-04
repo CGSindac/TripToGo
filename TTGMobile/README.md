@@ -8,6 +8,8 @@ Open **Browse → Map view** to explore Lipa City. The map displays published Tr
 
 Expo Go supports the native map on Android and iOS. A standalone Android build uses the Google Maps SDK and reads `GOOGLE_MAPS_ANDROID_API_KEY` through `app.config.js`. Use an Android-restricted Maps SDK key for the app package and signing certificate. iOS uses Apple Maps. The web app uses Leaflet with [OpenStreetMap tiles](https://operations.osmfoundation.org/policies/tiles/).
 
+Android builds without a Google Maps key use the in-app OpenStreetMap view. To enable the Google Maps view, set `GOOGLE_MAPS_ANDROID_API_KEY` in the build environment and rebuild the Android app. For an existing local `android` directory, run `npx expo prebuild --platform android` before rebuilding so Expo applies the key to the native manifest.
+
 The app uses the shared Railway backend by default. To test against a local Spring Boot server, set `EXPO_PUBLIC_API_URL` in `.env.local` to the server URL. On a physical phone, use the computer's LAN address for a local server. Reload the app after changing the setting.
 
 **My location** asks for foreground permission when tapped. The app uses that position to center the map and keeps it on the device. Place submissions store the point the user selects separately on the map.
