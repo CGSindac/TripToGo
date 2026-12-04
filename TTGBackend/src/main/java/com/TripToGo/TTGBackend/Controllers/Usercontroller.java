@@ -1,6 +1,6 @@
 package com.TripToGo.TTGBackend.Controllers;
 
-import com.TripToGo.TTGBackend.Components.UserResponseMapper;
+import com.TripToGo.TTGBackend.Components.ResponseMapper;
 import com.TripToGo.TTGBackend.DTOs.UserDTOs.UserResponseDTO;
 import com.TripToGo.TTGBackend.DTOs.UserDTOs.UserRegisterDTO;
 import com.TripToGo.TTGBackend.Models.User;
@@ -31,9 +31,9 @@ public class Usercontroller {
 
     private final UserService userService;
     private final AuthService auth;
-    private final UserResponseMapper mapper;
+    private final ResponseMapper<User, UserResponseDTO> mapper;
 
-    public Usercontroller(UserService userService, AuthService auth, UserResponseMapper mapper) {
+    public Usercontroller(UserService userService, AuthService auth, ResponseMapper<User, UserResponseDTO> mapper) {
         this.userService = userService;
         this.auth = auth;
         this.mapper = mapper;

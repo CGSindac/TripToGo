@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.TripToGo.TTGBackend.Components.InputValidation;
+import com.TripToGo.TTGBackend.Components.ResponseMapper;
 import com.TripToGo.TTGBackend.Models.Location;
 import com.TripToGo.TTGBackend.Models.Tag;
 import com.TripToGo.TTGBackend.Models.Trip;
@@ -37,36 +38,33 @@ public class TripService {
             Integer preferredLocationId) {}
 
     public record SavedTrip(Integer tripId, String name, LocalDate startDate, LocalDate endDate, BigDecimal budgetPhp,
-            BigDecimal estimatedCostPhp, Instant createdAt, Set<String> tagCodes, List<Trip.Stop> stops) {
-        static SavedTrip from(Trip trip) {
-            return new SavedTrip(trip.getTripId(), trip.getName(), trip.getStartDate(), trip.getEndDate(), trip.getBudgetPhp(),
-                    trip.getEstimatedCostPhp(), trip.getCreatedAt(),
-                    Set.copyOf(trip.getTagCodes()), List.copyOf(trip.getStops()));
-        }
-    }
+            BigDecimal estimatedCostPhp, Instant createdAt, Set<String> tagCodes, List<Trip.Stop> stops) {}
 
     private record Candidate(Location location, long matches) {}
 
     private final TripRepository trips;
     private final LocationRepository locations;
     private final ReviewTagRepository tags;
+    private final ResponseMapper<Trip, SavedTrip> mapper;
 
-    public TripService(TripRepository trips, LocationRepository locations, ReviewTagRepository tags) {
+    public TripService(TripRepository trips, LocationRepository locations, ReviewTagRepository tags,
+            ResponseMapper<Trip, SavedTrip> mapper) {
         this.trips = trips;
         this.locations = locations;
         this.tags = tags;
+        this.mapper = mapper;
     }
 
     @Transactional(readOnly = true)
     public Optional<SavedTrip> current(int userId) {
-        return trips.findFirstByUserIdAndCancelledAtIsNullOrderByTripIdDesc(userId).map(SavedTrip::from);
+        return trips.findFirstByUserIdAndCancelledAtIsNullOrderByTripIdDesc(userId).map(mapper::toDTO);
     }
 
     @Transactional(readOnly = true)
     public Page<SavedTrip> saved(int userId, int page) {
         if (page < 0) throw badRequest("Page must be zero or greater.");
         return trips.findByUserIdAndCancelledAtIsNullOrderByTripIdDesc(userId, PageRequest.of(page, 20))
-                .map(SavedTrip::from);
+                .map(mapper::toDTO);
     }
 
     @Transactional
@@ -136,7 +134,7 @@ public class TripService {
             total = nextTotal;
         }
         if (stops.isEmpty()) throw badRequest("No places match. Try different tags or a higher budget.");
-        return SavedTrip.from(trips.save(new Trip(userId, name, start, end, budget, total, codes, stops)));
+        return mapper.toDTO(trips.save(new Trip(userId, name, start, end, budget, total, codes, stops)));
     }
 
     private static long matchCount(Location place, List<Tag> preferences) {

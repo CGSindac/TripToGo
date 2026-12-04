@@ -11,9 +11,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.TripToGo.TTGBackend.Components.UserResponseMapper;
+import com.TripToGo.TTGBackend.Components.ResponseMapper;
 import com.TripToGo.TTGBackend.DTOs.UserDTOs.UserRegisterDTO;
 import com.TripToGo.TTGBackend.DTOs.UserDTOs.UserResponseDTO;
+import com.TripToGo.TTGBackend.Models.User;
 import com.TripToGo.TTGBackend.Services.AuthService;
 import com.TripToGo.TTGBackend.Services.AuthService.SignIn;
 import com.TripToGo.TTGBackend.Services.UserService;
@@ -27,9 +28,9 @@ public class AuthController {
 
     private final AuthService auth;
     private final UserService users;
-    private final UserResponseMapper mapper;
+    private final ResponseMapper<User, UserResponseDTO> mapper;
 
-    public AuthController(AuthService auth, UserService users, UserResponseMapper mapper) {
+    public AuthController(AuthService auth, UserService users, ResponseMapper<User, UserResponseDTO> mapper) {
         this.auth = auth;
         this.users = users;
         this.mapper = mapper;
