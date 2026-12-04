@@ -40,25 +40,24 @@ const API_URL = 'http://10.0.2.2:8080';
 const USE_SAMPLE_DATA = true;
 
 const BUDGET_PRESETS = [200, 500, 1000, 2000];
-const TIMES = ['Morning', 'Afternoon', 'Evening', 'Night'];
 const GROUPS = ['Solo', 'Couple', 'Friends', 'Family'];
 const MAX_TAGS = 10;
 
 const SAMPLE_PLACES = [
   { id: 1, name: 'Kapetirya sa Lipa', address: 'Brgy. Sabang, Lipa City', category: 'Café', costPhp: 180, rating: 4.7,
-    tags: ['Cafés', 'Chill', 'Local spots'], bestTime: ['Morning', 'Afternoon'],
+    tags: ['Cafés', 'Chill', 'Local spots'],
     description: 'A cozy neighborhood cafe known for its native coffee and quiet corners. Good for slow mornings and catching up.' },
   { id: 2, name: 'Lipa Cathedral Plaza', address: 'Poblacion, Lipa City', category: 'Attraction', costPhp: 0, rating: 4.5,
-    tags: ['Attractions', 'Heritage', 'Chill'], bestTime: ['Morning', 'Evening'],
+    tags: ['Attractions', 'Heritage', 'Chill'],
     description: 'The heart of the city. Walk around the cathedral, grab street snacks and enjoy the evening crowd.' },
   { id: 3, name: 'Tapsilogan ni Nena', address: 'Brgy. Marawoy, Lipa City', category: 'Restaurant', costPhp: 120, rating: 4.6,
-    tags: ['Restaurants', 'Local spots', 'Foodie'], bestTime: ['Morning', 'Afternoon'],
+    tags: ['Restaurants', 'Local spots', 'Foodie'],
     description: 'A local favorite serving silog meals and kapeng barako at honest prices.' },
   { id: 4, name: 'Mt. Malarayat View Deck', address: 'Brgy. Tipacan, Lipa City', category: 'Attraction', costPhp: 250, rating: 4.8,
-    tags: ['Attractions', 'Nature', 'Adventure'], bestTime: ['Morning', 'Evening'],
+    tags: ['Attractions', 'Nature', 'Adventure'],
     description: 'A short ride up for wide views of the mountain range, cool air and golden-hour photos.' },
   { id: 5, name: 'Lipa Night Market', address: 'Brgy. Bulacnin, Lipa City', category: 'Shops', costPhp: 400, rating: 4.2,
-    tags: ['Shops', 'Foodie', 'Nightlife'], bestTime: ['Evening', 'Night'],
+    tags: ['Shops', 'Foodie', 'Nightlife'],
     description: 'Browse shops, then end the day with food stalls and live music.' },
 ];
 
@@ -74,7 +73,6 @@ function buildReasons(place, prefs) {
       ? `Fits your budget (about ₱${place.costPhp} per person)`
       : `A bit over budget (about ₱${place.costPhp} per person)`);
   }
-  if (prefs.time && place.bestTime.includes(prefs.time)) reasons.push(`Great for the ${prefs.time.toLowerCase()}`);
   return reasons;
 }
 
@@ -86,14 +84,13 @@ async function fetchRecommendations(prefs, signal) {
       const overlap = place.tags.filter((tag) => prefs.tagNames.some((n) => sameName(n, tag))).length;
       let score = 60 + overlap * 12;
       if (prefs.budget != null) score += place.costPhp <= prefs.budget ? 10 : -15;
-      if (prefs.time && place.bestTime.includes(prefs.time)) score += 8;
       return { ...place, match: Math.max(40, Math.min(99, score)), reasons: buildReasons(place, prefs) };
     });
     return scored.sort((a, b) => b.match - a.match).slice(0, 4);
   }
 
   // TODO: add the auth token header here if the endpoint needs it.
-  // Request body: { budgetPhp, tagCodes, timeOfDay, group, date }
+  // Request body: { budgetPhp, tagCodes, group }
   // Response: [{ id, name, address, category, costPhp, rating, tags, description, match, reasons }]
   const response = await fetch(`${API_URL}/api/recommendations`, {
     method: 'POST',
@@ -101,20 +98,12 @@ async function fetchRecommendations(prefs, signal) {
     body: JSON.stringify({
       budgetPhp: prefs.budget ?? undefined,
       tagCodes: prefs.tagCodes,
-      timeOfDay: prefs.time || undefined,
       group: prefs.group || undefined,
-      date: prefs.date || undefined,
     }),
     signal,
   });
   if (!response.ok) throw new Error('Could not get recommendations. Please try again.');
   return response.json();
-}
-
-function validDate(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(value);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
 const money = (value) => (value ? `≈ ₱${value}` : 'Free');
@@ -271,9 +260,7 @@ function TripPlanner({ signedIn }) {
   const abortRef = useRef(null);
 
   const [budget, setBudget] = useState('');
-  const [time, setTime] = useState('');
   const [group, setGroup] = useState('');
-  const [date, setDate] = useState('');
   const [tags, setTags] = useState([]);
   const [selected, setSelected] = useState([]);
   const [newTag, setNewTag] = useState('');
@@ -326,17 +313,12 @@ function TripPlanner({ signedIn }) {
 
   const readPrefs = () => {
     const budgetText = budget.trim();
-    const dateText = date.trim();
     if (budgetText && !/^\d{1,8}(\.\d{1,2})?$/.test(budgetText)) {
       setError('Enter a budget in pesos, with up to two decimal places.');
       return null;
     }
-    if (dateText && !validDate(dateText)) {
-      setError('Enter the date as YYYY-MM-DD, or leave it blank.');
-      return null;
-    }
-    if (!budgetText && selected.length === 0 && !time && !group) {
-      setError('Tell us a little first: a budget, a vibe or a time.');
+    if (!budgetText && selected.length === 0 && !group) {
+      setError('Tell us a little first: a budget, a vibe or who is going.');
       return null;
     }
     setError('');
@@ -344,7 +326,7 @@ function TripPlanner({ signedIn }) {
       budget: budgetText ? Number(budgetText) : null,
       tagCodes: selected,
       tagNames: tags.filter(({ code }) => selected.includes(code)).map(({ name }) => name),
-      time, group, date: dateText,
+      group,
     };
   };
 
@@ -378,7 +360,6 @@ function TripPlanner({ signedIn }) {
     setBusy('trip');
     try {
       await createTrip({
-        startDate: used.date || undefined,
         budgetPhp: used.budget ?? undefined,
         tagCodes: used.tagCodes,
       });
@@ -398,7 +379,7 @@ function TripPlanner({ signedIn }) {
   };
 
   const startOver = () => {
-    setBudget(''); setTime(''); setGroup(''); setDate(''); setSelected([]);
+    setBudget(''); setGroup(''); setSelected([]);
     setResults([]); setUsed(null); setSaved(false);
     setTagError(''); setNewTag('');
     edit();
@@ -416,7 +397,7 @@ function TripPlanner({ signedIn }) {
 
   const summary = used ? [
     used.budget != null ? `₱${used.budget.toLocaleString()}` : null,
-    ...used.tagNames, used.time, used.group,
+    ...used.tagNames, used.group,
   ].filter(Boolean) : [];
 
   return (
@@ -477,21 +458,6 @@ function TripPlanner({ signedIn }) {
                 </View>
               )}
               {!!tagError && <Text accessibilityRole="alert" style={styles.error}>{tagError}</Text>}
-
-              <Heading title="When" note="optional" />
-              <View style={styles.segment}>
-                {TIMES.map((label) => {
-                  const on = time === label;
-                  return (
-                    <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: on }}
-                      style={[styles.segItem, on && styles.segOn]} onPress={() => setTime(on ? '' : label)}>
-                      <Text style={[styles.segText, on && styles.segTextOn]} numberOfLines={1}>{label}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <TextInput accessibilityLabel="Date" value={date} onChangeText={setDate} maxLength={10}
-                placeholder="Date (YYYY-MM-DD), optional" placeholderTextColor={color.muted} style={styles.input} />
 
               <Heading title="Who is going?" note="optional" />
               <View style={styles.groupRow}>
@@ -603,12 +569,6 @@ const styles = StyleSheet.create({
   addRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   addButton: { minHeight: 48, paddingHorizontal: 18, borderRadius: 18, justifyContent: 'center', backgroundColor: color.soft },
   addText: { color: color.primary, fontWeight: '800' },
-
-  segment: { flexDirection: 'row', padding: 4, borderRadius: 26, backgroundColor: color.soft },
-  segItem: { flex: 1, minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: '#FFF', elevation: 2, shadowColor: color.ink, shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } },
-  segText: { color: color.muted, fontSize: 13, fontWeight: '600' },
-  segTextOn: { color: color.primary, fontWeight: '800' },
 
   groupRow: { flexDirection: 'row', gap: 10 },
   groupTile: { flex: 1, height: 88, borderRadius: 22, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: color.field, borderWidth: 1.5, borderColor: color.border },
