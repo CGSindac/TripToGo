@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import ProfileButton from '../../components/ProfileButton';
 import { useAccount } from '../../data/auth';
-import { getPlaces, placeDetailsHref, sampleRecommendedPlace } from '../../data/places';
+import { getPlaces, getRecommendedPlace, placeDetailsHref } from '../../data/places';
 import { cancelTrip, getTrips } from '../../data/trips';
 
 const IMG = {
@@ -107,20 +107,21 @@ function RemoteImage({ uri, fallback, style }) {
 
 function PlaceCard({ place, saved, onToggleSave, onPress }) {
   return (
-    <Pressable style={s.card} onPress={onPress}>
+    <Pressable accessibilityRole="link" accessibilityLabel={`View ${place.name}`} style={s.card} onPress={onPress}>
       <View>
         <RemoteImage uri={place.imageUrl} fallback={IMG.placeFallback} style={s.placeImg} />
-        <Pressable style={s.heartBtn} onPress={onToggleSave} hitSlop={8}>
+        <Pressable accessibilityRole="button" accessibilityLabel={saved ? 'Unsave place' : 'Save place'}
+          style={s.heartBtn} onPress={onToggleSave} hitSlop={8}>
           <Image source={saved ? IMG.heartFilled : IMG.heart} style={s.icon20} />
         </Pressable>
       </View>
       <View style={s.cardBody}>
         <View style={s.rowBetween}>
           <Text style={s.cardTitle} numberOfLines={1}>{place.name}</Text>
-          {place.rating != null && (
+          {place.enjoymentRating != null && (
             <View style={s.row}>
               <Image source={IMG.star} style={s.icon16} />
-              <Text style={s.rating}>{Number(place.rating).toFixed(1)}</Text>
+              <Text style={s.rating}>{place.enjoymentRating.toFixed(1)}/10</Text>
             </View>
           )}
         </View>
@@ -324,7 +325,9 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [query, setQuery] = useState('');
-  const [saved, setSaved] = useState(false);
+  const [savedPlaces, setSavedPlaces] = useState(() => new Set());
+  const [recommendation, setRecommendation] = useState(null);
+  const [recommendationAttempt, setRecommendationAttempt] = useState(0);
   const account = useAccount();
   const userId = account?.userID;
   const [today, setToday] = useState(() => localDateKey(new Date()));
@@ -335,6 +338,16 @@ export default function Home() {
   const [cancelTarget, setCancelTarget] = useState(null);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState('');
+
+  useFocusEffect(useCallback(() => {
+    const controller = new AbortController();
+    getRecommendedPlace(controller.signal).then((place) => {
+      if (!controller.signal.aborted) setRecommendation({ place, attempt: recommendationAttempt });
+    }).catch((failure) => {
+      if (!controller.signal.aborted) setRecommendation({ error: failure.message, attempt: recommendationAttempt });
+    });
+    return () => controller.abort();
+  }, [recommendationAttempt]));
 
   useFocusEffect(useCallback(() => {
     let timer;
@@ -377,6 +390,18 @@ export default function Home() {
     .filter(({ status }) => status !== null)
     .sort((a, b) => (a.trip.startDate ?? '9999-12-31').localeCompare(b.trip.startDate ?? '9999-12-31'));
   const refreshTrips = () => setTripAttempt((value) => value + 1);
+  const refreshRecommendation = () => setRecommendationAttempt((value) => value + 1);
+  const refreshHome = () => {
+    refreshRecommendation();
+    refreshTrips();
+  };
+  const recommendedPlace = recommendation?.place;
+  const toggleSavePlace = (id) => setSavedPlaces((current) => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  });
   const tripToCancel = userId != null && cancelTarget?.userId === userId ? cancelTarget.trip : null;
   const tripDetails = userId != null && viewingTrip?.userId === userId ? viewingTrip.trip : null;
 
@@ -438,7 +463,8 @@ export default function Home() {
         contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 120 + insets.bottom }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={userId != null && tripAttempt > 0 && !loadedTrips} onRefresh={refreshTrips}
+        refreshControl={<RefreshControl refreshing={(userId != null && tripAttempt > 0 && !loadedTrips)
+          || (recommendationAttempt > 0 && recommendation?.attempt !== recommendationAttempt)} onRefresh={refreshHome}
           tintColor={C.primary} colors={[C.primary]} />}
       >
         {/* Header */}
@@ -520,8 +546,20 @@ export default function Home() {
             {/* Recommended */}
             <Text style={s.sectionTitle}>Recommended place</Text>
             <View style={s.sectionBody}>
-              <PlaceCard place={sampleRecommendedPlace} saved={saved} onToggleSave={() => setSaved((value) => !value)}
-                onPress={() => router.navigate(placeDetailsHref(sampleRecommendedPlace.id, 'home'))} />
+              {recommendation?.attempt !== recommendationAttempt ? (
+                <TripSkeleton />
+              ) : recommendation.error ? (
+                <View style={s.errorBox}>
+                  <Text style={s.errorText}>{recommendation.error}</Text>
+                  <Pressable accessibilityRole="button" onPress={refreshRecommendation}><Text style={s.retry}>Retry</Text></Pressable>
+                </View>
+              ) : recommendedPlace ? (
+                <PlaceCard place={recommendedPlace} saved={savedPlaces.has(recommendedPlace.id)}
+                  onToggleSave={() => toggleSavePlace(recommendedPlace.id)}
+                  onPress={() => router.navigate(placeDetailsHref(recommendedPlace.id, 'home'))} />
+              ) : (
+                <EmptyCard title="No places available" text="Check back for new places." />
+              )}
             </View>
 
             <View style={s.sectionHeaderRow}>

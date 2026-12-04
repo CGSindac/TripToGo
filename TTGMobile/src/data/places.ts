@@ -131,6 +131,17 @@ export async function getPlaces(query: string, page: number, signal: AbortSignal
   return { ...result, content: result.content.map(toPlaceDetails) };
 }
 
+export async function getRecommendedPlace(signal: AbortSignal): Promise<PlaceDetails | undefined> {
+  const first = await getPlaces('', 0, signal);
+  const pageSize = first.content.length;
+  if (!pageSize) return undefined;
+
+  const index = Math.floor(Math.random() * first.page.totalElements);
+  const page = Math.floor(index / pageSize);
+  const { content } = page === 0 ? first : await getPlaces('', page, signal);
+  return content[index % pageSize] ?? first.content[0];
+}
+
 export function getLocationPage(query: string, page: number, signal: AbortSignal, options?: CatalogOptions) {
   const params = new URLSearchParams({ search: query, page: String(page) });
   if (options?.mapped) params.set('mapped', 'true');
