@@ -106,11 +106,11 @@ a
 
 ## **TripToGo Team**
 
-| Name | Emoji | Role |
+| Name | Username | Role |
 | :--- | :---: | ---: |
-| Calix Gabriel B. Sindac | 🧂 | Project Lead, Backend |
-| Wiljosh N. Bicomong| 🍄 | Full Stack  |
-| Kristine Ann L. Malaluan | 🌵 | Frontend |
+| Calix Gabriel B. Sindac | CGSindac | Project Lead, Backend |
+| Wiljosh N. Bicomong| WJHS0 | Full Stack  |
+| Kristine Ann L. Malaluan | ninibewwy | Frontend |
 
 
 ## **Installation**
