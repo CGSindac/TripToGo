@@ -98,7 +98,7 @@ export default function Moderation() {
                 )}
                 {review.writtenReview && <Text style={styles.body}>{review.writtenReview}</Text>}
                 {review.authorUsername && <Text style={styles.body}>Submitted by {review.authorUsername}</Text>}
-                <Text style={styles.body}>Enjoyment {review.enjoymentRating}/5 · Budget {review.budgetRating}/5</Text>
+                <Text style={styles.body}>Enjoyment {review.enjoymentRating}/10 · Budget {review.budgetRating}/10</Text>
                 <View style={styles.actions}>
                   <Pressable accessibilityRole="button" disabled={busy !== undefined} style={styles.primary}
                     onPress={() => decide(review, locationPending ? 'location' : 'approval')}>
