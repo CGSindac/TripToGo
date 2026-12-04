@@ -35,7 +35,7 @@ export function createTripTag(name: string) {
   });
 }
 
-export function createTrip(plan: TripPlan) {
+export function createTrip(plan: TripPlan & { preferredLocationId?: number }) {
   return signedInRequest<SavedTrip>('/trips', 'Could not create the trip.', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -45,4 +45,8 @@ export function createTrip(plan: TripPlan) {
 
 export function getCurrentTrip(signal: AbortSignal) {
   return signedInRequest<SavedTrip | undefined>('/trips/current', 'Could not load your current trip.', { signal });
+}
+
+export function cancelTrip(tripId: number) {
+  return signedInRequest<void>(`/trips/${tripId}/cancel`, 'Could not cancel the trip.', { method: 'POST' });
 }

@@ -107,6 +107,7 @@ CREATE TABLE IF NOT EXISTS trips (
     created_at TIMESTAMPTZ NOT NULL
 );
 CREATE INDEX IF NOT EXISTS trips_user_latest ON trips (user_id, trip_id DESC);
+ALTER TABLE trips ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ;
 
 CREATE TABLE IF NOT EXISTS trip_tags (
     trip_id INT NOT NULL REFERENCES trips(trip_id) ON DELETE CASCADE,

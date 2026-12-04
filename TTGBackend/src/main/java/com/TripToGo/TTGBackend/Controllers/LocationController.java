@@ -49,8 +49,8 @@ public class LocationController {
     @GetMapping("/locations")
     public PagedModel<LocationResponseDTO> browse(@RequestParam(defaultValue = "") String search,
             @RequestParam(required = false) List<String> tags, @RequestParam(defaultValue = "false") boolean mapped,
-            @RequestParam(defaultValue = "0") int page) {
-        return new PagedModel<>(locations.browse(search, tags, mapped, page));
+            @RequestParam(defaultValue = "false") boolean tripEligible, @RequestParam(defaultValue = "0") int page) {
+        return new PagedModel<>(locations.browse(search, tags, mapped, tripEligible, page));
     }
 
     @GetMapping("/locations/nearby")

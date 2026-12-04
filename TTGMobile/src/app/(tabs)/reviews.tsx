@@ -189,8 +189,17 @@ function ReviewsScreen() {
 
           <ReviewButton label="Write a Review" disabled={!selectedPlace} onPress={() => openForm()} />
           {!selectedPlace && (
-            <Pressable accessibilityRole="button" style={styles.result} onPress={() => openForm(true)}>
-              <Text style={styles.retry}>Review a new location</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Review a new location"
+              android_ripple={{ color: 'rgba(89,59,250,0.12)' }}
+              style={({ pressed }) => [styles.newLocation, pressed && styles.pressed]}
+              onPress={() => openForm(true)}>
+              <View style={styles.newLocationIcon}>
+                <Text style={styles.newLocationPlus}>+</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.newLocationTitle}>Review a new location</Text>
+                <Text style={styles.newLocationHint}>Not listed? Add the place and share your experience.</Text>
+              </View>
             </Pressable>
           )}
 
@@ -273,6 +282,14 @@ const styles = StyleSheet.create({
   resultDivider: { borderTopWidth: 1, borderTopColor: '#EEE9FB' },
   resultName: { color: C.ink, fontSize: 15, fontWeight: '800' },
   pressed: { opacity: 0.65 },
+  newLocation: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 20,
+    borderWidth: 1.5, borderColor: C.primary, backgroundColor: '#F1EDFF',
+  },
+  newLocationIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
+  newLocationPlus: { color: '#FFF', fontSize: 22, fontWeight: '700', includeFontPadding: false, marginTop: -2 },
+  newLocationTitle: { color: C.ink, fontSize: 16, fontWeight: '800' },
+  newLocationHint: { marginTop: 2, color: C.muted, fontSize: 13, lineHeight: 18 },
   muted: { color: C.muted, fontSize: 14, lineHeight: 20 },
   noticeBox: { backgroundColor: C.greenBg, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },
   notice: { color: C.green, fontSize: 14, fontWeight: '700' },

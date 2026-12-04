@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -32,7 +33,8 @@ public class TripService {
     private static final int STOPS_PER_DAY = 3;
     private static final int MAX_DAYS = 14;
 
-    public record Plan(String name, LocalDate startDate, LocalDate endDate, BigDecimal budgetPhp, Set<String> tagCodes) {}
+    public record Plan(String name, LocalDate startDate, LocalDate endDate, BigDecimal budgetPhp, Set<String> tagCodes,
+            Integer preferredLocationId) {}
 
     public record SavedTrip(Integer tripId, String name, LocalDate startDate, LocalDate endDate, BigDecimal budgetPhp,
             BigDecimal estimatedCostPhp, Instant createdAt, Set<String> tagCodes, List<Trip.Stop> stops) {
@@ -57,13 +59,21 @@ public class TripService {
 
     @Transactional(readOnly = true)
     public Optional<SavedTrip> current(int userId) {
-        return trips.findFirstByUserIdOrderByTripIdDesc(userId).map(SavedTrip::from);
+        return trips.findFirstByUserIdAndCancelledAtIsNullOrderByTripIdDesc(userId).map(SavedTrip::from);
     }
 
     @Transactional(readOnly = true)
     public Page<SavedTrip> saved(int userId, int page) {
         if (page < 0) throw badRequest("Page must be zero or greater.");
-        return trips.findByUserIdOrderByTripIdDesc(userId, PageRequest.of(page, 20)).map(SavedTrip::from);
+        return trips.findByUserIdAndCancelledAtIsNullOrderByTripIdDesc(userId, PageRequest.of(page, 20))
+                .map(SavedTrip::from);
+    }
+
+    @Transactional
+    public void cancel(int userId, int tripId) {
+        if (trips.cancel(tripId, userId, Instant.now()) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Trip not found.");
+        }
     }
 
     @Transactional
@@ -86,7 +96,27 @@ public class TripService {
         List<Tag> preferences = tags.findAllById(codes);
         if (preferences.size() != codes.size()) throw badRequest("One or more tags could not be found.");
 
-        var candidates = locations.findTripCandidates().stream()
+        List<Location> places = locations.findTripCandidates();
+        List<Trip.Stop> stops = new ArrayList<>();
+        BigDecimal total = BigDecimal.ZERO;
+        Integer preferredId = plan.preferredLocationId();
+        if (preferredId != null) {
+            Location preferred = places.stream()
+                    .filter(place -> preferredId.equals(place.getLocationID()))
+                    .findFirst().orElseThrow(() -> badRequest("Choose an available preferred place in Lipa City."));
+            BigDecimal cost = preferred.getEstimatedCostPhp();
+            if (budget != null && cost == null) {
+                throw badRequest("The preferred place has no estimated cost. Clear the budget or choose a different place.");
+            }
+            if (budget != null && cost.compareTo(budget) > 0) {
+                throw badRequest("The preferred place exceeds your budget. Increase the budget or choose a different place.");
+            }
+            stops.add(new Trip.Stop(preferredId, preferred.getLocName(), 1, cost));
+            if (cost != null) total = cost;
+        }
+
+        var candidates = places.stream()
+                .filter(location -> !Objects.equals(preferredId, location.getLocationID()))
                 .map(location -> new Candidate(location, matchCount(location, preferences)))
                 .filter(candidate -> preferences.isEmpty() || candidate.matches() > 0)
                 .sorted(Comparator.comparingLong(Candidate::matches).reversed()
@@ -96,8 +126,6 @@ public class TripService {
                         .thenComparingInt(candidate -> candidate.location().getLocationID()))
                 .toList();
 
-        BigDecimal total = BigDecimal.ZERO;
-        List<Trip.Stop> stops = new ArrayList<>();
         for (Candidate candidate : candidates) {
             if (stops.size() == days * STOPS_PER_DAY) break;
             Location place = candidate.location();
