@@ -35,11 +35,11 @@ export function createTripTag(name: string) {
   });
 }
 
-export function createTrip(plan: TripPlan & { preferredLocationId?: number }) {
-  return signedInRequest<SavedTrip>('/trips', 'Could not create the trip.', {
+export function approveTripPlan(plan: TripPlan, stops: TripStop[]) {
+  return signedInRequest<SavedTrip>('/trips/approve', 'Could not approve the trip.', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(plan),
+    body: JSON.stringify({ plan, stops }),
   });
 }
 

@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.TripToGo.TTGBackend.Services.AuthService;
 import com.TripToGo.TTGBackend.Services.TripService;
+import com.TripToGo.TTGBackend.Services.TripService.Approval;
 import com.TripToGo.TTGBackend.Services.TripService.Plan;
 import com.TripToGo.TTGBackend.Services.TripService.SavedTrip;
 
@@ -35,6 +36,13 @@ public class TripController {
     public SavedTrip create(@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Plan plan) {
         return trips.create(auth.requireUser(authorization).getUserId(), plan);
+    }
+
+    @PostMapping("/approve")
+    @ResponseStatus(HttpStatus.CREATED)
+    public SavedTrip approve(@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Approval approval) {
+        return trips.approve(auth.requireUser(authorization).getUserId(), approval);
     }
 
     @PostMapping("/{tripId}/cancel")

@@ -4,7 +4,8 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ProfileButton from '../../components/ProfileButton';
 import { useAccount } from '../../data/auth';
-import { cancelTrip, createTrip, getCurrentTrip, getTripTags } from '../../data/trips';
+import { getPlaces } from '../../data/places';
+import { approveTripPlan, cancelTrip, getTripTags } from '../../data/trips';
 
 const color = {
   primary: '#593BFA', ink: '#17133D', muted: '#6B6788', field: '#F8F6FF', border: '#E4DDF8',
@@ -32,14 +33,6 @@ const IMG = {
   },
 };
 
-// ---------------------------------------------------------------------------
-// Backend hookup
-// While the recommendations endpoint is not ready, USE_SAMPLE_DATA = true keeps
-// the screen working with sample places. Set it to false once the backend is up.
-// ---------------------------------------------------------------------------
-const API_URL = 'http://10.0.2.2:8080';
-const USE_SAMPLE_DATA = true;
-
 const BUDGET_PRESETS = [200, 500, 1000, 2000];
 const GROUPS = ['Solo', 'Couple', 'Friends', 'Family'];
 const MAX_TAGS = 5;
@@ -53,55 +46,6 @@ const CATEGORY_ORDER = {
   Shops: 4,
 };
 
-const SAMPLE_PLACES = [
-  { id: 1, name: 'Kapetirya sa Lipa', address: 'Brgy. Sabang, Lipa City', category: 'Café', costPhp: 120, rating: 4.7,
-    tags: ['Cafés', 'Chill', 'Local spots'],
-    description: 'A cozy neighborhood cafe known for its native coffee and quiet corners. Good for slow mornings and catching up.' },
-  { id: 2, name: 'Lipa Cathedral Plaza', address: 'Poblacion, Lipa City', category: 'Attraction', costPhp: 0, rating: 4.5,
-    tags: ['Attractions', 'Heritage', 'Chill'],
-    description: 'The heart of the city. Walk around the cathedral, grab street snacks and enjoy the evening crowd.' },
-  { id: 3, name: 'Tapsilogan ni Nena', address: 'Brgy. Marawoy, Lipa City', category: 'Restaurant', costPhp: 100, rating: 4.6,
-    tags: ['Restaurants', 'Local spots', 'Foodie'],
-    description: 'A local favorite serving silog meals and kapeng barako at honest prices.' },
-  { id: 4, name: 'Mt. Malarayat View Deck', address: 'Brgy. Tipacan, Lipa City', category: 'Attraction', costPhp: 150, rating: 4.8,
-    tags: ['Attractions', 'Nature', 'Adventure'],
-    description: 'A short ride up for wide views of the mountain range, cool air and golden-hour photos.' },
-  { id: 5, name: 'Lipa Night Market', address: 'Brgy. Bulacnin, Lipa City', category: 'Shops', costPhp: 150, rating: 4.2,
-    tags: ['Shops', 'Foodie', 'Nightlife'],
-    description: 'Browse shops, then end the day with food stalls and live music.' },
-  { id: 6, name: 'Museo de Lipa', address: 'Poblacion, Lipa City', category: 'Attraction', costPhp: 0, rating: 4.4,
-    tags: ['Attractions', 'Heritage', 'Chill'],
-    description: 'Learn about Lipa heritage, old architecture, and local cultural exhibits.' },
-  { id: 7, name: 'Kape Barako Roastery', address: 'Brgy. Mataas na Lupa, Lipa City', category: 'Café', costPhp: 110, rating: 4.7,
-    tags: ['Cafés', 'Foodie', 'Local spots', 'Nature'],
-    description: 'Freshly roasted Batangas barako served in a calm garden courtyard.' },
-  { id: 8, name: 'Lomi House sa Sabang', address: 'Brgy. Sabang, Lipa City', category: 'Restaurant', costPhp: 90, rating: 4.6,
-    tags: ['Restaurants', 'Foodie', 'Local spots'],
-    description: 'Thick Batangas lomi bowls loaded with toppings at budget-friendly prices.' },
-  { id: 9, name: 'Carmel Monastery Grounds', address: 'Brgy. Tamayo, Lipa City', category: 'Attraction', costPhp: 0, rating: 4.8,
-    tags: ['Attractions', 'Chill', 'Nature', 'Heritage'],
-    description: 'Peaceful tree-lined grounds ideal for quiet reflection and morning walks.' },
-  { id: 10, name: 'SM City Lipa Sky Garden', address: 'Brgy. Marawoy, Lipa City', category: 'Shops', costPhp: 130, rating: 4.3,
-    tags: ['Shops', 'Chill', 'Nightlife'],
-    description: 'Open-air dining and casual shopping spots great for group hangouts.' },
-  { id: 11, name: 'Bulalo Stop sa Ayala', address: 'Ayala Highway, Lipa City', category: 'Restaurant', costPhp: 180, rating: 4.7,
-    tags: ['Restaurants', 'Foodie', 'Chill'],
-    description: 'Warm Batangas bulalo and grilled specialties in a spacious family dining spot.' },
-  { id: 12, name: 'Malarayat Eco Trail', address: 'Brgy. Tambo, Lipa City', category: 'Attraction', costPhp: 80, rating: 4.5,
-    tags: ['Attractions', 'Nature', 'Adventure'],
-    description: 'Shaded morning trail with cool breeze and scenic forest viewpoints.' },
-  { id: 13, name: 'Barako & Panaderia', address: 'Poblacion, Lipa City', category: 'Café', costPhp: 95, rating: 4.6,
-    tags: ['Cafés', 'Heritage', 'Foodie'],
-    description: 'Classic panaderia pastries paired with freshly brewed Batangas barako.' },
-  { id: 14, name: 'Lipa Pasalubong Hub', address: 'Brgy. Marawoy, Lipa City', category: 'Shops', costPhp: 120, rating: 4.4,
-    tags: ['Shops', 'Local spots', 'Heritage', 'Foodie'],
-    description: 'Pick up tablea, kapeng barako beans, and local Batangas delicacies.' },
-  { id: 15, name: 'Kubo Garden Grill', address: 'Brgy. Tambo, Lipa City', category: 'Restaurant', costPhp: 140, rating: 4.5,
-    tags: ['Restaurants', 'Nature', 'Chill', 'Nightlife'],
-    description: 'Open-air nipa huts serving grilled favorites surrounded by greenery.' },
-];
-
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const roundPeso = (value) => Math.round(value * 100) / 100;
 const formatPeso = (value) => {
   const rounded = roundPeso(value);
@@ -312,7 +256,7 @@ function buildTripPlan(placesPool, prefs) {
       b.matchedTags.length - a.matchedTags.length ||
       b.match - a.match ||
       Number(b.rating) - Number(a.rating) ||
-      a.costPhp - b.costPhp ||
+      (a.costPhp ?? Infinity) - (b.costPhp ?? Infinity) ||
       a.id - b.id
     ));
 
@@ -322,6 +266,7 @@ function buildTripPlan(placesPool, prefs) {
   const activePool = alignedPool.length > 0 ? alignedPool : scoredAll;
 
   const usedAcrossTrip = new Set();
+  let remainingTripBudget = prefs.budget;
 
   const days = dates.map((date, dayIndex) => {
     const dayPlaces = [];
@@ -334,7 +279,7 @@ function buildTripPlan(placesPool, prefs) {
       if (usedToday.has(place.id)) return false;
       if (usedCategoriesToday.has(cat)) return false;
       if (!allowReuseAcrossDays && usedAcrossTrip.has(place.id)) return false;
-      return dailyBudget == null || place.costPhp <= remainingBudget;
+      return dailyBudget == null || (place.costPhp <= remainingBudget && place.costPhp <= remainingTripBudget);
     });
 
     for (const allowReuseAcrossDays of [false, true]) {
@@ -349,19 +294,24 @@ function buildTripPlan(placesPool, prefs) {
         usedAcrossTrip.add(chosen.id);
         if (remainingBudget != null) {
           remainingBudget = roundPeso(remainingBudget - chosen.costPhp);
+          remainingTripBudget = roundPeso(remainingTripBudget - chosen.costPhp);
         }
       }
       if (dayPlaces.length >= MIN_PLACES_PER_DAY) break;
     }
 
-    if (dayPlaces.length === 0 && activePool.length > 0) {
-      const fallback = [...activePool].sort((a, b) => (
-        a.costPhp - b.costPhp ||
+    if (dayPlaces.length === 0) {
+      const available = activePool.filter((place) => remainingTripBudget == null || place.costPhp <= remainingTripBudget);
+      const fallback = available.sort((a, b) => (
+        (a.costPhp ?? Infinity) - (b.costPhp ?? Infinity) ||
         b.matchedTags.length - a.matchedTags.length ||
         b.match - a.match
       ))[0];
-      dayPlaces.push(fallback);
-      usedAcrossTrip.add(fallback.id);
+      if (fallback) {
+        dayPlaces.push(fallback);
+        usedAcrossTrip.add(fallback.id);
+        if (remainingTripBudget != null) remainingTripBudget = roundPeso(remainingTripBudget - fallback.costPhp);
+      }
     }
 
     dayPlaces.sort((a, b) => (CATEGORY_ORDER[a.category] ?? 9) - (CATEGORY_ORDER[b.category] ?? 9));
@@ -392,60 +342,33 @@ function buildTripPlan(placesPool, prefs) {
 }
 
 async function fetchTripPlan(prefs, signal) {
-  if (USE_SAMPLE_DATA) {
-    await wait(700);
-    if (signal && signal.aborted) throw new Error('aborted');
-    return buildTripPlan(SAMPLE_PLACES, prefs);
-  }
+  const places = [];
+  let page = 0;
+  let totalPages;
+  do {
+    const result = await getPlaces('', page, signal, { tripEligible: true });
+    places.push(...result.content);
+    totalPages = result.page.totalPages;
+  } while (++page < totalPages);
 
-  const daysCount = prefs.tripDates.length || 1;
-  const dailyBudgetPhp = prefs.budget != null ? roundPeso(prefs.budget / daysCount) : undefined;
-
-  const response = await fetch(`${API_URL}/api/recommendations`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      budgetPhp: prefs.budget ?? undefined,
-      dailyBudgetPhp,
-      startDate: prefs.startDate,
-      endDate: prefs.endDate,
-      daysCount,
-      tagCodes: prefs.tagCodes,
-      group: prefs.group || undefined,
-    }),
-    signal,
-  });
-  if (!response.ok) throw new Error('Could not generate your trip plan. Please try again.');
-  const payload = await response.json();
-
-  if (Array.isArray(payload)) {
-    return buildTripPlan(payload, prefs);
+  const categories = { Cafés: 'Café', Attractions: 'Attraction', Restaurants: 'Restaurant' };
+  const candidates = places
+    .filter((place) => prefs.budget == null || place.estimatedCost != null)
+    .map((place) => ({
+      ...place,
+      id: Number(place.id),
+      category: categories[place.category] ?? place.category ?? 'Place',
+      costPhp: place.estimatedCost ?? null,
+      rating: place.enjoymentRating,
+    }));
+  const plan = buildTripPlan(candidates, prefs);
+  if (!plan.days.some((day) => day.places.length)) {
+    throw new Error('No catalog places fit this trip. Try a higher budget or clear it.');
   }
-  if (Array.isArray(payload?.days)) {
-    return {
-      ...payload,
-      days: payload.days.map((day, idx) => {
-        const seenCats = new Set();
-        const uniqueCatPlaces = [];
-        for (const place of day.places || []) {
-          const cat = normalizeTag(place.category);
-          if (seenCats.has(cat)) continue;
-          seenCats.add(cat);
-          uniqueCatPlaces.push(place);
-          if (uniqueCatPlaces.length >= MAX_PLACES_PER_DAY) break;
-        }
-        return {
-          ...day,
-          dayNumber: day.dayNumber ?? idx + 1,
-          places: uniqueCatPlaces.length ? uniqueCatPlaces : (day.places || []).slice(0, MIN_PLACES_PER_DAY),
-        };
-      }),
-    };
-  }
-  return buildTripPlan([], prefs);
+  return plan;
 }
 
-const money = (value) => (value ? `≈ ₱${formatPeso(value)}` : 'Free');
+const money = (value) => (value == null ? 'Cost unavailable' : value ? `≈ ₱${formatPeso(value)}` : 'Free');
 
 // ---------------------------------------------------------------------------
 // Small pieces
@@ -505,7 +428,7 @@ function PickCard({ place, stopLabel = 'STOP 1', onPress }) {
         <Text style={styles.address} numberOfLines={1}>{place.address}</Text>
         <View style={styles.metaRow}>
           <View style={styles.pill}><Text style={styles.pillText}>{place.category}</Text></View>
-          <Text style={styles.meta}>★ {Number(place.rating).toFixed(1)}</Text>
+          {place.rating != null && <Text style={styles.meta}>★ {place.rating.toFixed(1)}/10</Text>}
           <Text style={styles.meta}>{money(place.costPhp)}</Text>
         </View>
       </View>
@@ -528,7 +451,8 @@ function ResultCard({ place, index, stopNumber, onPress }) {
         <Text style={styles.address} numberOfLines={1}>{place.address}</Text>
         <View style={styles.metaRow}>
           <View style={styles.pill}><Text style={styles.pillText}>{place.category}</Text></View>
-          <Text style={styles.meta}>★ {Number(place.rating).toFixed(1)}  ·  {money(place.costPhp)}</Text>
+          {place.rating != null && <Text style={styles.meta}>★ {place.rating.toFixed(1)}/10</Text>}
+          <Text style={styles.meta}>{money(place.costPhp)}</Text>
         </View>
       </View>
     </Pressable>
@@ -554,7 +478,7 @@ function PlaceDetails({ place, onClose }) {
             </View>
             <View style={[styles.metaRow, { marginTop: 14 }]}>
               <View style={styles.pill}><Text style={styles.pillText}>{place.category}</Text></View>
-              <Text style={styles.meta}>★ {Number(place.rating).toFixed(1)}</Text>
+              {place.rating != null && <Text style={styles.meta}>★ {place.rating.toFixed(1)}/10</Text>}
               <Text style={styles.meta}>{place.costPhp ? `≈ ₱${formatPeso(place.costPhp)} per person` : 'Free'}</Text>
             </View>
             {!!place.description && <Text style={styles.sheetBody}>{place.description}</Text>}
@@ -697,6 +621,10 @@ function TripPlanner({ signedIn }) {
 
     const prefs = readPrefs();
     if (!prefs) return;
+    if (prefs.tripDates.length > 14) {
+      setError('Choose a date range of 1 to 14 days.');
+      return;
+    }
 
     if (abortRef.current) abortRef.current.abort();
     const controller = new AbortController();
@@ -737,13 +665,8 @@ function TripPlanner({ signedIn }) {
       day.places.map((place) => ({
         locationId: place.id,
         visitDay: day.dayNumber,
-        date: day.date,
         name: place.name,
-        category: place.category,
-        address: place.address,
-        rating: place.rating,
         estimatedCostPhp: place.costPhp,
-        description: place.description,
       }))
     );
 
@@ -751,24 +674,14 @@ function TripPlanner({ signedIn }) {
     setBusy('trip');
     setError('');
     try {
-      const created = await createTrip({
+      const created = await approveTripPlan({
         name: cleanName,
-        destination: plan.destination,
         startDate: plan.startDate,
         endDate: plan.endDate,
-        daysCount: plan.daysCount,
         budgetPhp: used.budget ?? undefined,
-        dailyBudgetPhp: plan.dailyBudgetPhp ?? undefined,
-        estimatedCostPhp: plan.totalEstimatedCostPhp,
-        totalEstimatedCostPhp: plan.totalEstimatedCostPhp,
-        group: used.group || undefined,
         tagCodes: used.tagCodes,
-        tagNames: used.tagNames,
-        days: plan.days,
-        stops,
-        status: 'active',
-      });
-      setApprovedTrip(created || { ...plan, name: cleanName, stops, status: 'active' });
+      }, stops);
+      setApprovedTrip(created);
     } catch (failure) {
       setError(failure.message || 'Could not approve this trip.');
     } finally {
@@ -781,15 +694,7 @@ function TripPlanner({ signedIn }) {
     setBusy('cancel');
     setCancelError('');
     try {
-      let tripId = approvedTrip.tripId ?? approvedTrip.id ?? approvedTrip.tripID;
-      if (tripId == null) {
-        const current = await getCurrentTrip();
-        tripId = current?.tripId ?? current?.id;
-      }
-      if (tripId == null) {
-        throw new Error('Could not find the active trip ID to cancel.');
-      }
-      await cancelTrip(tripId);
+      await cancelTrip(approvedTrip.tripId);
       setApprovedTrip(null);
       setConfirmCancel(false);
     } catch (failure) {
@@ -1000,18 +905,19 @@ function TripPlanner({ signedIn }) {
                   <View style={styles.planSummaryCard}>
                     <View style={styles.planSummaryRow}>
                       <View>
-                        <Text style={styles.planSummaryLabel}>TRIP ESTIMATE</Text>
+                        <Text style={styles.planSummaryLabel}>{plan.days.some((day) => day.places.some((place) => place.costPhp == null))
+                          ? 'KNOWN TRIP COST' : 'TRIP ESTIMATE'}</Text>
                         <Text style={styles.planSummaryValue}>₱{formatPeso(plan.totalEstimatedCostPhp)}</Text>
                       </View>
                       <View style={{ alignItems: 'flex-end' }}>
-                        <Text style={styles.planSummaryLabel}>DAILY BUDGET LIMIT</Text>
+                        <Text style={styles.planSummaryLabel}>DAILY BUDGET TARGET</Text>
                         <Text style={styles.planSummaryValue}>
                           {plan.dailyBudgetPhp != null ? `₱${formatPeso(plan.dailyBudgetPhp)}/day` : 'Flexible'}
                         </Text>
                       </View>
                     </View>
                     <Text style={styles.planSummarySub}>
-                      {formatDate(plan.startDate)} – {formatDate(plan.endDate)} · 1–3 balanced stops per day
+                      {formatDate(plan.startDate)} – {formatDate(plan.endDate)} · Up to 3 stops per day
                     </Text>
                   </View>
 
@@ -1055,11 +961,11 @@ function TripPlanner({ signedIn }) {
                   </View>
 
                   {/* PLACES FOR ACTIVE DAY */}
-                  <PickCard
+                  {currentDayPlan.places.length ? <PickCard
                     place={currentDayPlan.places[0]}
                     stopLabel="STOP 1 · TOP PICK"
                     onPress={() => setOpen(currentDayPlan.places[0])}
-                  />
+                  /> : <Text style={styles.note}>No stops planned for this day.</Text>}
                   {currentDayPlan.places.slice(1).map((place, index) => (
                     <ResultCard
                       key={`${currentDayPlan.dayNumber}-${place.id}`}
