@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -98,7 +98,7 @@ export default function Welcome() {
   const { width: screenW, height: screenH } = useWindowDimensions();
   const [heroBox, setHeroBox] = useState(null);
 
-  const float = useRef(new Animated.Value(0)).current;
+  const [float] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
@@ -217,10 +217,10 @@ export default function Welcome() {
           style={[styles.heading, { fontSize: headingSize, lineHeight: Math.round(headingSize * 1.14) }]}
           accessibilityRole="header"
         >
-          Trip To Go
+          Trip <Text style={styles.headingAccent}>To</Text> Go
         </Text>
         <Text style={styles.subtitle}>
-          Lorem ipsum dolor sit amet consectetur adipiscing elit mollit dolore soluta eum voluptas ullamco odio
+          Less planning. More exploring.
         </Text>
       </View>
 
@@ -288,14 +288,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   heading: {
+    width: '100%',
     color: COLORS.ink,
     fontWeight: '800',
     textAlign: 'center',
     letterSpacing: -1,
     includeFontPadding: false,
   },
+  headingAccent: { color: COLORS.primary },
   subtitle: {
-    marginTop: 12,
+    marginTop: 8,
     paddingHorizontal: 8,
     color: COLORS.body,
     fontSize: 16,

@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useRef } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
 
 import {
   View,
@@ -185,14 +185,13 @@ export default function SplashScreen() {
   const { width, height } = useWindowDimensions();
   const router = useRouter();
 
-  // Navigate to Welcome Screen after splash animation
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     const timer = setTimeout(() => {
       router.replace('/welcome');
     }, 5000);
 
     return () => clearTimeout(timer);
-  }, [router]);
+  }, [router]));
 
   return (
     <View style={styles.container}>

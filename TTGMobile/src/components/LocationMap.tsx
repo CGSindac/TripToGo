@@ -1,12 +1,23 @@
+import Constants from 'expo-constants';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, Polygon } from 'react-native-maps';
 
 import type { LocationMapProps } from '../data/lipa-map';
+import AndroidFallbackMap from './AndroidFallbackMap';
 
 const mapStyle = [{ featureType: 'poi', stylers: [{ visibility: 'off' }] }];
 
-export default function LocationMap({ boundary, pins, pickedPoint, userPoint, onPick, onSelect }: LocationMapProps) {
+export default function LocationMap(props: LocationMapProps) {
+  if (Platform.OS === 'android' && !Constants.expoVersion
+    && Constants.expoConfig?.extra?.androidGoogleMapsConfigured !== true) {
+    return <AndroidFallbackMap {...props} />;
+  }
+
+  return <NativeLocationMap {...props} />;
+}
+
+function NativeLocationMap({ boundary, pins, pickedPoint, userPoint, onPick, onSelect }: LocationMapProps) {
   const map = useRef<MapView>(null);
   const fittedMap = useRef<number | undefined>(undefined);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');

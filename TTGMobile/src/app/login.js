@@ -123,10 +123,10 @@ export default function Login() {
           {/* Heading */}
           <View style={styles.header}>
             <Text style={styles.heading} accessibilityRole="header">
-              Welcome{'\n'}back
+              Welcome back
             </Text>
             <Text style={styles.subtitle}>
-              Log in to pick up your trips right where you left off.
+              Pick up your plans and find your next stop.
             </Text>
           </View>
 

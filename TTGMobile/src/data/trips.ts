@@ -1,4 +1,4 @@
-import { request } from './api';
+import { request, type Page } from './api';
 import { signedInRequest } from './auth';
 import type { ReviewTag } from './reviews';
 
@@ -35,16 +35,30 @@ export function createTripTag(name: string) {
   });
 }
 
-export function createTrip(plan: TripPlan & { preferredLocationId?: number }) {
-  return signedInRequest<SavedTrip>('/trips', 'Could not create the trip.', {
+export function approveTripPlan(plan: TripPlan, stops: TripStop[]) {
+  return signedInRequest<SavedTrip>('/trips/approve', 'Could not approve the trip.', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(plan),
+    body: JSON.stringify({ plan, stops }),
   });
 }
 
 export function getCurrentTrip(signal: AbortSignal) {
   return signedInRequest<SavedTrip | undefined>('/trips/current', 'Could not load your current trip.', { signal });
+}
+
+export async function getTrips(signal: AbortSignal) {
+  const trips: SavedTrip[] = [];
+  let page = 0;
+  let totalPages;
+  do {
+    const result = await signedInRequest<Page<SavedTrip>>(
+      `/trips?page=${page}`, 'Could not load your planned trips.', { signal },
+    );
+    trips.push(...result.content);
+    totalPages = result.page.totalPages;
+  } while (++page < totalPages);
+  return trips;
 }
 
 export function cancelTrip(tripId: number) {

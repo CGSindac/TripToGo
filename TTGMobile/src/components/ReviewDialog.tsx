@@ -233,7 +233,7 @@ function ReviewForm({ dialog, saving, onSaving, onSubmitted, onSignIn }: {
       <RatingScale label="Enjoyment" value={enjoyment} onChange={setEnjoyment} disabled={saving}
         colors={enjoymentColors} lowLabel="Not great" highLabel="Loved it" />
       <RatingScale label="Budget" value={budget} onChange={setBudget} disabled={saving} colors={budgetColors}
-        lowLabel="Cheap" highLabel="Expensive" />
+        lowLabel="Expensive" highLabel="Cheap" />
       <Field label="Comment" value={text} onChangeText={setText} maxLength={2000} multiline editable={!saving}
         counter big placeholder="What did you like? What should others know before they go?" />
       {tagStatus === 'loading' && <Text style={styles.body}>Loading tags…</Text>}
@@ -276,7 +276,7 @@ function mixColor(from: string, to: string, t: number) {
 }
 const ramp = (from: string, to: string) => Array.from({ length: 10 }, (_, i) => mixColor(from, to, i / 9));
 const enjoymentColors = ramp('#8B5BFF', '#E83FD0');
-const budgetColors = ramp('#FFB13D', '#FF5C6A');
+const budgetColors = ramp('#FF5C6A', '#FFB13D');
 
 // Readable text on a colored circle: dark on light colors, white on dark ones
 function textOn(color: string) {

@@ -34,15 +34,17 @@ Use `SPRING_JPA_HIBERNATE_DDL_AUTO=none` on the Railway backend after applying `
 
 ## Trips and tags
 
-Run `schemas/init.sql` again on an existing database to add the trip tables and tag creation support. The schema preserves existing accounts and places. Restart Spring Boot after updating the backend.
+Run `schemas/init.sql` again on an existing database to add trip and tag support, including the `trips.cancelled_at` column. The schema preserves existing accounts, places, and trips. Restart Spring Boot after updating the backend.
 
 | Method and path | Behavior |
 | --- | --- |
 | `GET /locations/tags` | Lists the shared tags available in Explore. |
 | `POST /tags` | Takes `{"name":"Heritage"}` and returns its tag code. Names are case-insensitive when checking for duplicates. |
 | `POST /trips` | Plans and saves a trip for the signed-in user. Returns the saved trip with HTTP 201. |
-| `GET /trips/current` | Returns the user's newest saved trip, or HTTP 204 if they have none. |
-| `GET /trips?page=0` | Lists the user's saved trips, newest first, with 20 trips per page. |
+| `POST /trips/approve` | Accepts `{ "plan": { ... }, "stops": [ ... ] }` and saves the stops shown in Explore in the supplied order. Returns HTTP 201, or HTTP 409 if a stop's name, cost, or availability changed after the preview. |
+| `GET /trips/current` | Returns the user's newest uncancelled trip, or HTTP 204 if they have none. |
+| `GET /trips?page=0` | Lists the user's uncancelled trips, newest first, with 20 trips per page. |
+| `POST /trips/{tripId}/cancel` | Records the cancellation for a trip owned by the signed-in user and returns HTTP 204. A repeated request returns HTTP 204 and preserves the original cancellation time. The trip, tags, and stops remain in the database. |
 
 Send the existing bearer token for `POST /tags` and all trip endpoints. The backend takes the trip owner from that token.
 
