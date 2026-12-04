@@ -151,7 +151,7 @@ function ReviewForm({ dialog, saving, onSaving, onSubmitted, onSignIn }: {
   };
 
   return (
-    <View style={[styles.form, !!place && styles.formRoomy]}>
+    <View style={[styles.form, styles.formRoomy]}>
       {place ? (
         <ImageBackground source={placeBackground} resizeMode="stretch" style={styles.placeCard} imageStyle={styles.placeCardImage}>
           <View style={styles.placeLabelRow}>
@@ -163,35 +163,73 @@ function ReviewForm({ dialog, saving, onSaving, onSubmitted, onSignIn }: {
         </ImageBackground>
       ) : (
         <>
-          <Text style={styles.body}>Suggest a place in Lipa City, Batangas. An admin reviews it before publication.</Text>
-          <Field label="Place name" value={name} onChangeText={setName} maxLength={255} editable={!saving} />
-          <Field label="Barangay" value={barangay} onChangeText={setBarangay} maxLength={255} editable={!saving} />
-          <Field label="Place description (optional)" value={description} onChangeText={setDescription} multiline maxLength={2000} editable={!saving} />
-          <Field label="Estimated cost per person in pesos (optional)" value={price} onChangeText={setPrice}
-            keyboardType="decimal-pad" maxLength={11} editable={!saving} />
-          <Text style={styles.fieldLabel}>Place category</Text>
-          {tagStatus === 'ready' && availableCategories.length === 0 && (
-            <Text style={styles.body}>No place categories are configured on the server.</Text>
-          )}
-          <View style={styles.tags}>
-            {availableCategories.map((item) => (
-              <Pressable key={item.code} accessibilityRole="button" accessibilityState={{ selected: category === item.code }}
-                disabled={saving} style={[styles.tag, category === item.code && styles.tagSelected]} onPress={() => setCategory(item.code)}>
-                <Text style={[styles.fieldLabel, category === item.code && styles.tagTextSelected]}>{item.name}</Text>
-              </Pressable>
-            ))}
+          <ImageBackground source={placeBackground} resizeMode="stretch" style={styles.placeCard} imageStyle={styles.placeCardImage}>
+            <View style={styles.placeLabelRow}>
+              <Image source={pinWhite} style={styles.pinIcon} />
+              <Text style={styles.placeLabel}>NEW PLACE</Text>
+            </View>
+            <Text style={styles.placeNameOnCard}>Suggest a place</Text>
+            <Text style={styles.placeAddress}>In Lipa City, Batangas. An admin reviews it before it is published.</Text>
+          </ImageBackground>
+
+          <View style={styles.section}>
+            <SectionTitle>The place</SectionTitle>
+            <Field label="Place name" value={name} onChangeText={setName} maxLength={255} editable={!saving}
+              placeholder="e.g. Kapetirya sa Lipa" />
+            <Field label="Barangay" value={barangay} onChangeText={setBarangay} maxLength={255} editable={!saving}
+              placeholder="e.g. Sabang" />
+            <Field label="Description (optional)" value={description} onChangeText={setDescription} multiline maxLength={2000}
+              editable={!saving} counter placeholder="What kind of place is it?" />
           </View>
-          <Pressable accessibilityRole="button" disabled={saving} style={styles.action} onPress={() => {
-            Keyboard.dismiss();
-            setPickingPin(true);
-          }}><Text style={styles.link}>{point ? 'Change pin' : 'Drop a pin'}</Text></Pressable>
-          {point && <Text style={styles.body}>Pin {point.latitude.toFixed(5)}, {point.longitude.toFixed(5)}</Text>}
-          {pickingPin && <PlacePinPicker point={point} onClose={() => setPickingPin(false)} onChoose={(value) => {
-            setPoint(value);
-            setPickingPin(false);
-          }} />}
+
+          <View style={styles.section}>
+            <SectionTitle>Details</SectionTitle>
+            <Field label="Cost per person (optional)" value={price} onChangeText={setPrice}
+              keyboardType="decimal-pad" maxLength={11} editable={!saving} prefix="₱" placeholder="0" />
+            <View style={styles.field}>
+              <Text style={styles.fieldLabel}>Category</Text>
+              {tagStatus === 'ready' && availableCategories.length === 0 && (
+                <Text style={styles.body}>No place categories are configured on the server.</Text>
+              )}
+              <View style={styles.tags}>
+                {availableCategories.map((item) => (
+                  <Pressable key={item.code} accessibilityRole="button" accessibilityState={{ selected: category === item.code }}
+                    disabled={saving} style={[styles.tag, category === item.code && styles.tagSelected]} onPress={() => setCategory(item.code)}>
+                    <Text style={[styles.fieldLabel, category === item.code && styles.tagTextSelected]}>{item.name}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.section}>
+            <SectionTitle>Location</SectionTitle>
+            <Pressable accessibilityRole="button" disabled={saving}
+              android_ripple={{ color: 'rgba(89,59,250,0.12)' }}
+              style={({ pressed }) => [styles.pinCard, !!point && styles.pinCardSet, pressed && styles.pressed]}
+              onPress={() => {
+                Keyboard.dismiss();
+                setPickingPin(true);
+              }}>
+              <View style={[styles.pinBadge, !!point && styles.pinBadgeSet]}>
+                <Image source={pinWhite} style={[styles.pinBadgeIcon, !point && { tintColor: '#593BFA' }]} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.pinTitle}>{point ? 'Pin placed' : 'Drop a pin on the map'}</Text>
+                <Text style={styles.pinHint}>
+                  {point ? `${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}` : 'Required so people can find it.'}
+                </Text>
+              </View>
+              <Text style={styles.link}>{point ? 'Change' : 'Choose'}</Text>
+            </Pressable>
+            {pickingPin && <PlacePinPicker point={point} onClose={() => setPickingPin(false)} onChoose={(value) => {
+              setPoint(value);
+              setPickingPin(false);
+            }} />}
+          </View>
         </>
       )}
+      {!place && <SectionTitle>Your review</SectionTitle>}
       <RatingScale label="Enjoyment" value={enjoyment} onChange={setEnjoyment} disabled={saving}
         colors={enjoymentColors} lowLabel="Not great" highLabel="Loved it" />
       <RatingScale label="Budget" value={budget} onChange={setBudget} disabled={saving} colors={budgetColors}
@@ -289,7 +327,11 @@ function RatingScale({ label, value, onChange, disabled, colors, lowLabel, highL
   );
 }
 
-function Field({ label, counter, big, ...props }: ComponentProps<typeof TextInput> & { label: string; counter?: boolean; big?: boolean }) {
+function SectionTitle({ children }: { children: string }) {
+  return <Text accessibilityRole="header" style={styles.sectionTitle}>{children}</Text>;
+}
+
+function Field({ label, counter, big, prefix, ...props }: ComponentProps<typeof TextInput> & { label: string; counter?: boolean; big?: boolean; prefix?: string }) {
   const [focused, setFocused] = useState(false);
   const showCounter = !!counter && !!props.maxLength;
   return (
@@ -299,7 +341,8 @@ function Field({ label, counter, big, ...props }: ComponentProps<typeof TextInpu
         <TextInput {...props} accessibilityLabel={label} placeholderTextColor="#6B6788"
           onFocus={(event) => { setFocused(true); props.onFocus?.(event); }}
           onBlur={(event) => { setFocused(false); props.onBlur?.(event); }}
-          style={[styles.input, props.multiline && styles.multiline, showCounter && styles.inputWithCounter, focused && styles.inputFocused]} />
+          style={[styles.input, props.multiline && styles.multiline, showCounter && styles.inputWithCounter, !!prefix && styles.inputWithPrefix, focused && styles.inputFocused]} />
+        {!!prefix && <Text pointerEvents="none" style={styles.prefix}>{prefix}</Text>}
         {showCounter && (
           <Text pointerEvents="none" style={styles.counterInside}>{(props.value ?? '').length}/{props.maxLength}</Text>
         )}
@@ -384,6 +427,17 @@ const styles = StyleSheet.create({
   placeNameOnCard: { marginTop: 8, maxWidth: '78%', color: '#FFF', fontSize: 24, lineHeight: 28, fontWeight: '800', letterSpacing: -0.3 },
   placeAddress: { marginTop: 4, maxWidth: '78%', color: 'rgba(255,255,255,0.92)', fontSize: 14, lineHeight: 20, fontWeight: '500' },
   formRoomy: { gap: 30 },
+  section: { gap: 16 },
+  sectionTitle: { color: '#593BFA', fontSize: 12, fontWeight: '800', letterSpacing: 1.4, textTransform: 'uppercase' },
+  inputWithPrefix: { paddingLeft: 38 },
+  prefix: { position: 'absolute', left: 16, top: 0, bottom: 0, textAlignVertical: 'center', color: '#593BFA', fontSize: 16, fontWeight: '800' },
+  pinCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 20, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#B9A9F5', backgroundColor: '#F8F6FF' },
+  pinCardSet: { borderStyle: 'solid', borderColor: '#593BFA', backgroundColor: '#F1EDFF' },
+  pinBadge: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E6DFFF' },
+  pinBadgeSet: { backgroundColor: '#593BFA' },
+  pinBadgeIcon: { width: 22, height: 22 },
+  pinTitle: { color: '#17133D', fontSize: 15, fontWeight: '800' },
+  pinHint: { color: '#6B6788', fontSize: 13, marginTop: 2 },
   rating: { gap: 14 },
   ratingLabel: { color: '#17133D', fontSize: 18, fontWeight: '800' },
   scaleRow: { flexDirection: 'row', gap: 4 },
