@@ -27,7 +27,8 @@ The application will aim to complete the following objectives:
 ## **Target Users**
 
 1. Tourists
-2. Expand...
+2. Local Businesses
+3. Explorers
 
 
 ## **Features**
@@ -73,11 +74,39 @@ postgres --version
 ### _Frontend_ 
 | Tool | Version / Recommendation | Description |
 | :--- | :--- | :--- |
-| **[add]** | 17 or later | Language used |
+| **Typescript & Javascript**| Latest | Language used |
+| **React Native (Expo)**| Latest | Frontend Framework |
+| **Node JS**| Latest | Runtime Environment |
+| **Android Studio** | Latest | Virtual Phone Environment |
+
+1. Launch android studio first
+2. Click more actions
+3. Click virtual device manager
+4. Click the + icon and pick pixel 8
+
+5. Open a new terminal inside the source code folder
+```bash
+cd TTGMobile
+node -v
+npm -v
+npm install
+npm.cmd run android
+```
+
+For Windows
+```bash
+npm.cmd run android for WINDOWS
+```
+
+For Mac
+```bash
+npx expo start
+a
+```
 
 ## **TripToGo Team**
 
-| Name | Github Username | Role |
+| Name | Emoji | Role |
 | :--- | :---: | ---: |
 | Calix Gabriel B. Sindac | 🧂 | Project Lead, Backend |
 | Wiljosh N. Bicomong| 🍄 | Full Stack  |
