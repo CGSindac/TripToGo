@@ -22,6 +22,8 @@ public interface LocationRepository extends JpaRepository<Location, Integer> {
             + "+ cos(radians(:latitude)) * cos(radians(l.latitude)) * cos(radians(l.longitude - :longitude)))";
     String NEARBY = " from locations l where l.latitude is not null and l.longitude is not null and "
             + DISTANCE_SCORE + " >= cos(:radiusKm / 6371.0)";
+    String TRIP_AREA = "lower(l.city) in ('lipa', 'lipa city', 'city of lipa')"
+            + " and lower(l.province) = 'batangas' and lower(l.country) = 'philippines'";
 
     @Query(value = "select 1 from pg_advisory_xact_lock(:namespace, :keyHash)", nativeQuery = true)
     Integer acquireAdvisoryLock(@Param("namespace") int namespace, @Param("keyHash") int keyHash);
@@ -34,14 +36,15 @@ public interface LocationRepository extends JpaRepository<Location, Integer> {
 
     @Query("""
             select distinct l from Location l left join fetch l.tags
-            where lower(l.city) in ('lipa', 'lipa city', 'city of lipa')
-                and lower(l.province) = 'batangas' and lower(l.country) = 'philippines'
-            """)
+            where
+            """ + TRIP_AREA)
     List<Location> findTripCandidates();
 
     @Query("""
             select l from Location l
             where (:mapped = false or (l.latitude is not null and l.longitude is not null))
+              and (:tripEligible = false or (""" + TRIP_AREA + """
+              ))
               and (:filterTags = false or exists (select t.code from Location tagged join tagged.tags t
                   where tagged = l and t.code in :codes))
               and (replace(lower(concat(l.locName, ' ', coalesce(l.barangay, ''), ' ', coalesce(l.city, ''), ' ',
@@ -49,7 +52,8 @@ public interface LocationRepository extends JpaRepository<Location, Integer> {
                   or exists (select t.code from Location tagged join tagged.tags t
                       where tagged = l and replace(lower(t.name), 'é', 'e') like :pattern escape '!'))
             """)
-    Page<Location> searchCatalog(String pattern, boolean mapped, boolean filterTags, Collection<String> codes, Pageable page);
+    Page<Location> searchCatalog(String pattern, boolean mapped, boolean tripEligible, boolean filterTags,
+            Collection<String> codes, Pageable page);
 
     @Query(value = "select l.*" + NEARBY + " order by " + DISTANCE_SCORE + " desc, l.location_id",
             countQuery = "select count(*)" + NEARBY, nativeQuery = true)

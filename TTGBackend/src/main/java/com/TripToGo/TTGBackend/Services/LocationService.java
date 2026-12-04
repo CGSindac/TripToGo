@@ -54,11 +54,12 @@ public class LocationService {
      * @param search place name, address, or tag text
      * @param tagCodes optional tag codes to filter the results
      * @param mapped whether to include only places with coordinates
+     * @param tripEligible whether to include only places in the trip planning area
      * @param page zero-based page number
      * @return page of matching places
      */
 
-    public Page<LocationResponseDTO> browse(String search, List<String> tagCodes, boolean mapped, int page) {
+    public Page<LocationResponseDTO> browse(String search, List<String> tagCodes, boolean mapped, boolean tripEligible, int page) {
         String term = InputValidation.cleanLine(search == null ? null : search.replace(',', ' '), "search", 255, false)
                 .toLowerCase(Locale.ROOT).replace('é', 'e');
         String pattern = "%" + term.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
@@ -69,7 +70,7 @@ public class LocationService {
                         .distinct()
                         .toList();
         PageRequest paging = page(page).withSort(Sort.by("locName", "locationId"));
-        return toResponses(locations.searchCatalog(pattern, mapped, !codes.isEmpty(),
+        return toResponses(locations.searchCatalog(pattern, mapped, tripEligible, !codes.isEmpty(),
                 codes.isEmpty() ? List.of("") : codes, paging));
     }
 
