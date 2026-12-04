@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, Polygon } from 'react-native-maps';
@@ -6,7 +7,22 @@ import type { LocationMapProps } from '../data/lipa-map';
 
 const mapStyle = [{ featureType: 'poi', stylers: [{ visibility: 'off' }] }];
 
-export default function LocationMap({ boundary, pins, pickedPoint, userPoint, onPick, onSelect }: LocationMapProps) {
+export default function LocationMap(props: LocationMapProps) {
+  if (Platform.OS === 'android' && !Constants.expoVersion
+    && Constants.expoConfig?.extra?.androidGoogleMapsConfigured !== true) {
+    return (
+      <View style={[styles.container, styles.unavailable]}>
+        <Text accessibilityRole="alert" style={styles.unavailableText}>
+          Maps are unavailable in this Android build.
+        </Text>
+      </View>
+    );
+  }
+
+  return <NativeLocationMap {...props} />;
+}
+
+function NativeLocationMap({ boundary, pins, pickedPoint, userPoint, onPick, onSelect }: LocationMapProps) {
   const map = useRef<MapView>(null);
   const fittedMap = useRef<number | undefined>(undefined);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -118,6 +134,8 @@ export default function LocationMap({ boundary, pins, pickedPoint, userPoint, on
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#EEEAF8' },
+  unavailable: { justifyContent: 'center', alignItems: 'center', padding: 16 },
+  unavailableText: { color: '#17133D', textAlign: 'center' },
   target: { ...StyleSheet.absoluteFill, justifyContent: 'center', alignItems: 'center' },
   targetDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 3, borderColor: '#593BFA', backgroundColor: 'rgba(255,255,255,0.55)' },
   centerAction: { position: 'absolute', left: 0, right: 0, bottom: 10, alignItems: 'center', gap: 4 },

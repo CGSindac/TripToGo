@@ -1117,7 +1117,7 @@ function TripPlanner({ signedIn }) {
                         <Pressable
                           accessibilityRole="button"
                           style={styles.viewHomeBtn}
-                          onPress={() => router.navigate('/(tabs)')}
+                          onPress={() => router.navigate('/(tabs)/home')}
                         >
                           <Text style={styles.viewHomeText}>Go to Home</Text>
                         </Pressable>
